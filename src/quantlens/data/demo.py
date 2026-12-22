@@ -1,0 +1,40 @@
+"""Repeatable synthetic OHLCV examples. No network, credentials or database."""
+
+import numpy as np
+import pandas as pd
+
+from quantlens.data.candles import parse_daily_candles
+
+# Target prices at five equally spaced points along each fictional path.
+SCENARIOS = {
+    "Uptrend": (11, [100, 120, 115, 140, 165]),
+    "Sideways": (22, [100, 101, 99, 101, 100]),
+    "Drop and recovery": (33, [100, 108, 72, 89, 115]),
+}
+
+
+def demo_history(scenario: str) -> pd.DataFrame:
+    """Produce 260 illustrative weekdays with the same schema as a real stock."""
+    if scenario not in SCENARIOS:
+        raise ValueError("Choose an available demo scenario.")
+
+    seed, anchors = SCENARIOS[scenario]
+    rng = np.random.default_rng(seed)
+    days = pd.bdate_range("2025-01-02", periods=260)
+    x = np.linspace(0, 1, len(days))
+    trend = np.interp(x, np.linspace(0, 1, len(anchors)), anchors)
+    # Add swings and noise so even the rising example has some down days.
+    closes = trend + 4 * np.sin(12 * np.pi * x) + rng.normal(0, 0.9, len(days))
+    previous = float(anchors[0])
+    candles = []
+    for day, price in zip(days, closes, strict=True):
+        opening = round(previous + rng.normal(0, 0.6), 2)
+        close = round(float(price), 2)
+        high = round(max(opening, close) + rng.uniform(0.1, 1.5), 2)
+        low = round(min(opening, close) - rng.uniform(0.1, 1.5), 2)
+        volume = int(rng.integers(100_000, 500_000) + 40_000 * abs(close - previous))
+        timestamp = f"{day.date()}T00:00:00+05:30"
+        candles.append([timestamp, opening, high, low, close, volume, 0])
+        previous = close
+
+    return parse_daily_candles(candles)
