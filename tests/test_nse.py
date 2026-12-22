@@ -91,11 +91,12 @@ def test_corrupt_directory():
             fetch_stocks()
 
 
-def test_picker_uses_selected_key_only_after_click():
+def test_picker_uses_selected_key_only_after_click(tmp_path):
     script = Path(__file__).resolve().parents[1] / "scripts" / "preview_nse.py"
+    config = {"UPSTOX_ACCESS_TOKEN": "pretend", "DATABASE_PATH": str(tmp_path / "test.db")}
     with (
         patch("quantlens.ui.stock_picker.load_stocks", return_value=parse_stocks([INFY, TCS])),
-        patch("dotenv.dotenv_values", return_value={"UPSTOX_ACCESS_TOKEN": "pretend"}),
+        patch("dotenv.dotenv_values", return_value=config),
         patch("quantlens.data.upstox.requests.get") as get,
     ):
         get.return_value.status_code = 200
@@ -117,3 +118,11 @@ def test_picker_uses_selected_key_only_after_click():
         app.selectbox[0].select("TCS").run()
         assert len(app.dataframe) == 0
         get.assert_called_once()
+
+        app.selectbox[0].select("INFY").run()
+        app.button[0].click().run()
+        assert "SQLite cache" in app.caption[-1].value
+        get.assert_called_once()
+        app.button[1].click().run()
+        assert "Upstox API" in app.caption[-1].value
+        assert get.call_count == 2

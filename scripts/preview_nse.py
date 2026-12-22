@@ -1,12 +1,15 @@
 """Local integration check. Run with python -m streamlit run scripts/preview_nse.py."""
 
-from datetime import date
+import sqlite3
+from datetime import date, datetime
 from pathlib import Path
 
 import streamlit as st
 from dotenv import dotenv_values
 
-from quantlens.data.upstox import UpstoxError, fetch_daily_candles
+from quantlens.data.cache import load_history
+from quantlens.data.candles import IST
+from quantlens.data.upstox import UpstoxError
 from quantlens.ui.stock_picker import load_stocks, stock_picker
 
 
@@ -25,21 +28,37 @@ def main() -> None:
 
     st.divider()
     st.subheader(f"{stock.symbol} · January 2025")
-    st.caption("Search uses the public directory. Loading prices makes one Upstox API request.")
-    if not st.button("Load daily prices", type="primary"):
+    st.caption("Saved prices are reused for 24 hours. Refresh requests new data from Upstox.")
+    load, force = st.columns(2)
+    clicked = load.button("Load daily prices", type="primary")
+    refresh = force.button("Refresh from Upstox")
+    if not (clicked or refresh):
         return
 
-    # Read credentials only for the explicit live check, never for the public picker.
-    env_file = Path(__file__).resolve().parents[1] / ".env"
-    token = dotenv_values(env_file).get("UPSTOX_ACCESS_TOKEN") or ""
+    root = Path(__file__).resolve().parents[1]
+    config = dotenv_values(root / ".env")
+    db_path = root / (config.get("DATABASE_PATH") or "data/quantlens.db")
     try:
-        with st.spinner("Fetching daily candles…"):
-            prices = fetch_daily_candles(
-                stock.instrument_key, date(2025, 1, 1), date(2025, 1, 31), access_token=token
+        with st.spinner("Loading daily candles…"):
+            result = load_history(
+                stock.instrument_key,
+                date(2025, 1, 1),
+                date(2025, 1, 31),
+                db_path=db_path,
+                access_token=config.get("UPSTOX_ACCESS_TOKEN") or "",
+                refresh=refresh,
             )
     except (UpstoxError, ValueError) as exc:
         st.error(str(exc))
         return
+    except (OSError, sqlite3.Error):
+        st.error("Cannot access the local price cache. Check DATABASE_PATH and folder permissions.")
+        return
+
+    prices = result.prices
+    source = "SQLite cache" if result.cached else "Upstox API"
+    fetched = datetime.fromtimestamp(result.fetched_at, IST)
+    st.caption(f"Source · {source}  |  Fetched {fetched:%d %b %Y, %H:%M:%S} IST")
 
     count, first, last = st.columns(3)
     count.metric("Trading sessions", len(prices))
