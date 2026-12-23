@@ -42,10 +42,18 @@ def demo_history(scenario: str) -> pd.DataFrame:
 
 def spike_history() -> pd.DataFrame:
     """Seven fictional sessions for the hand calculation in the moving average lesson."""
-    days = pd.bdate_range("2025-01-06", periods=7)
-    closes = [100, 100, 100, 112, 100, 100, 100]
+    return _example_history([100, 100, 100, 112, 100, 100, 100])
+
+
+def rsi_history() -> pd.DataFrame:
+    """Three changes to seed RSI, a loss to smooth, then an unchanged close."""
+    return _example_history([100, 104, 102, 104, 101, 101])
+
+
+def _example_history(closes: list[int]) -> pd.DataFrame:
+    days = pd.bdate_range("2025-01-06", periods=len(closes))
     candles = []
-    opening = 100
+    opening = closes[0]
     for day, close in zip(days, closes, strict=True):
         timestamp = f"{day.date()}T00:00:00+05:30"
         high = max(opening, close) + 1

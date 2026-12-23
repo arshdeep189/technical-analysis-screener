@@ -10,78 +10,131 @@ import streamlit as st
 
 from quantlens.data.cache import TTL_SECONDS, load_history
 from quantlens.data.candles import IST
-from quantlens.data.demo import SCENARIOS, demo_history, spike_history
+from quantlens.data.demo import SCENARIOS, demo_history, rsi_history, spike_history
 from quantlens.data.upstox import UpstoxError
+from quantlens.indicators.momentum import rsi_details
 from quantlens.indicators.trend import ema, sma
 from quantlens.ui.stock_picker import load_stocks, stock_picker
-from quantlens.visualization.moving_averages import moving_average_chart
+from quantlens.visualization.momentum import price_and_rsi
 
 SPIKE = "One-day spike"
+RSI_DEMO = "RSI walkthrough"
 LAST_LOAD = "quantlens_loaded_nse"
 
 
 def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool = False) -> None:
-    label, controls = st.columns([3, 1])
+    label, moving_controls, rsi_controls = st.columns([3, 1, 1])
     label.subheader(title)
-    label.caption(f"{source}  ·  {prices.index[0]:%d %b %Y} – {prices.index[-1]:%d %b %Y}")
-    period = controls.number_input(
-        "Period (sessions)",
+    label.caption(
+        f"{source}  ·  {len(prices)} sessions  ·  {prices.index[0]:%d %b %Y} – "
+        f"{prices.index[-1]:%d %b %Y}"
+    )
+    period = moving_controls.number_input(
+        "SMA / EMA period",
         min_value=2,
         max_value=500,
         value=3 if lesson else 20,
         step=1,
-        key="spike_period" if lesson else "trend_period",
+        key=f"trend_{title}" if lesson else "trend_period",
+    )
+    rsi_period = rsi_controls.number_input(
+        "RSI period",
+        min_value=2,
+        max_value=500,
+        value=3 if lesson else 14,
+        step=1,
+        key=f"rsi_{title}" if lesson else "rsi_period",
     )
 
     close = prices["close"]
     simple = sma(close, period)
     exponential = ema(close, period)
-    table = prices.join([simple, exponential])
-    count, last, simple_metric, exp_metric = st.columns(4)
-    count.metric("Sessions", len(prices))
+    steps = rsi_details(close, rsi_period)
+    strength = steps[f"RSI_{rsi_period}"]
+    table = prices.join([simple, exponential, strength])
+    last, momentum, simple_metric, exp_metric = st.columns(4)
     last.metric("Last close", f"₹{close.iloc[-1]:,.2f}")
+    rsi_ready = len(prices) > rsi_period
+    momentum.metric(f"RSI {rsi_period}", f"{strength.iloc[-1]:.2f}" if rsi_ready else "—")
     ready = len(prices) >= period
     simple_metric.metric(f"SMA {period}", f"₹{simple.iloc[-1]:,.2f}" if ready else "—")
     exp_metric.metric(f"EMA {period}", f"₹{exponential.iloc[-1]:,.2f}" if ready else "—")
 
+    if not rsi_ready:
+        st.info(
+            f"RSI {rsi_period} needs {rsi_period + 1} closes for {rsi_period} changes. "
+            f"Load {rsi_period + 1 - len(prices)} more sessions or reduce the RSI period."
+        )
+    elif lesson and title == RSI_DEMO and rsi_period == 3:
+        st.info(
+            "Day 4 starts at 75. The ₹3 drop brings RSI to 48 on day 5. "
+            "Day 6 is flat, so the two smoothed averages shrink in the same proportion."
+        )
     if not ready:
-        st.info(f"Need {period - len(prices)} more sessions. Shorten the period or load more data.")
-    elif lesson and period == 3:
+        st.info(f"Moving averages · Need {period - len(prices)} more sessions.")
+    elif lesson and title == SPIKE and period == 3:
         st.info(
             "On day 4 the close jumps to ₹112. The SMA moves by ₹4 and the EMA by ₹6. "
             "On day 7 the jump leaves the SMA window, while the EMA still carries ₹0.75 of it."
         )
-    chart = moving_average_chart(table, period)
-    if lesson:
-        chart.update_xaxes(
-            tickmode="array",
-            tickvals=table.index.strftime("%d %b %Y").tolist(),
-            ticktext=[f"Day {number}" for number in range(1, len(table) + 1)],
-        )
+    chart = price_and_rsi(table, period, rsi_period, lesson=lesson)
     st.plotly_chart(chart, config={"displayModeBar": False})
 
-    with st.expander("Daily prices and averages", expanded=lesson):
+    with st.expander("Daily prices and indicators", expanded=lesson and title == SPIKE):
         st.write(
-            f"Both averages first appear at session {period}, counting from the first date shown."
+            f"Moving averages start at session {period}. RSI starts at session {rsi_period + 1}. "
+            "Both use the history selected above."
         )
         st.dataframe(
             table,
-            column_order=["close", simple.name, exponential.name, "open", "high", "low", "volume"],
+            column_order=[
+                "close",
+                strength.name,
+                simple.name,
+                exponential.name,
+                "open",
+                "high",
+                "low",
+                "volume",
+            ],
             column_config={
                 "date": st.column_config.DateColumn("Date", format="DD MMM YYYY"),
                 "close": st.column_config.NumberColumn("Close", format="%.2f"),
+                strength.name: st.column_config.NumberColumn(f"RSI {rsi_period}", format="%.2f"),
                 simple.name: st.column_config.NumberColumn(f"SMA {period}", format="%.2f"),
                 exponential.name: st.column_config.NumberColumn(f"EMA {period}", format="%.2f"),
             },
         )
+    with st.expander("How RSI is calculated", expanded=lesson and title == RSI_DEMO):
+        st.write(
+            f"The first {rsi_period} changes seed both averages. Each new gain and loss then "
+            f"gets a weight of 1/{rsi_period} ({100 / rsi_period:.2f}%). "
+            "Losses are positive amounts. QuantLens uses 50 for a completely flat history."
+        )
+        st.latex(r"RSI = 100 \times \frac{\text{Avg gain}}{\text{Avg gain} + \text{Avg loss}}")
+        st.dataframe(
+            close.to_frame().join(steps),
+            column_config={
+                "date": st.column_config.DateColumn("Date", format="DD MMM YYYY"),
+                "close": st.column_config.NumberColumn("Close", format="%.2f"),
+                "change": st.column_config.NumberColumn("Change", format="%.2f"),
+                "gain": st.column_config.NumberColumn("Gain", format="%.2f"),
+                "loss": st.column_config.NumberColumn("Loss", format="%.2f"),
+                "avg_gain": st.column_config.NumberColumn("Avg gain", format="%.4f"),
+                "avg_loss": st.column_config.NumberColumn("Avg loss", format="%.4f"),
+                strength.name: st.column_config.NumberColumn(f"RSI {rsi_period}", format="%.2f"),
+            },
+        )
+        st.write("The 30 and 70 lines are reference levels. Strong trends can stay beyond them.")
 
 
 def show_demo() -> None:
     st.session_state.pop(LAST_LOAD, None)
     st.info("Synthetic prices for practice. Dates are weekdays and may include market holidays.")
-    scenario = st.selectbox("Price pattern", [*SCENARIOS, SPIKE])
-    lesson = scenario == SPIKE
-    prices = spike_history() if lesson else demo_history(scenario)
+    lessons = {SPIKE: spike_history, RSI_DEMO: rsi_history}
+    scenario = st.selectbox("Price pattern", [*SCENARIOS, *lessons])
+    lesson = scenario in lessons
+    prices = lessons[scenario]() if lesson else demo_history(scenario)
     show_prices(scenario, prices, "Offline demo · Synthetic OHLCV", lesson=lesson)
 
 
