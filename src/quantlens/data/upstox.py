@@ -16,6 +16,10 @@ class UpstoxError(RuntimeError):
     """A network, API or market data error safe to display to the user."""
 
 
+class UpstoxBlocked(UpstoxError):
+    """Authentication or rate limits prevent further requests in the current batch."""
+
+
 def fetch_daily_candles(
     instrument_key: str, from_date: date, to_date: date, *, access_token: str
 ) -> pd.DataFrame:
@@ -41,9 +45,9 @@ def fetch_daily_candles(
         raise UpstoxError("Could not reach Upstox. Check the connection and try again.") from None
 
     if response.status_code in (401, 403):
-        raise UpstoxError("Access denied. Check the Upstox token and API permissions.")
+        raise UpstoxBlocked("Access denied. Check the Upstox token and API permissions.")
     if response.status_code == 429:
-        raise UpstoxError("Upstox rate limit reached. Wait before retrying.")
+        raise UpstoxBlocked("Upstox rate limit reached. Wait before retrying.")
     if response.status_code != 200:
         raise UpstoxError(f"Upstox request failed (HTTP {response.status_code}).")
 

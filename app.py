@@ -7,6 +7,7 @@ from dotenv import dotenv_values
 
 from quantlens.ui.analyzer import show_analyzer
 from quantlens.ui.market_data import show_demo, show_nse
+from quantlens.ui.screener import show_screener
 
 
 def main() -> None:
@@ -16,11 +17,11 @@ def main() -> None:
     # Missing configuration defaults to the self-contained sample data.
     demo = (config.get("DEMO_MODE") or "true").strip().lower() != "false"
 
-    title, switch, data = st.columns([1, 1.4, 1.2], vertical_alignment="center")
+    title, switch, data = st.columns([1, 1.8, 1.2], vertical_alignment="center")
     title.title("QuantLens")
     workspace = switch.segmented_control(
         "Workspace",
-        ["Indicator Lab", "Stock Analyzer"],
+        ["Indicator Lab", "Stock Analyzer", "Screener"],
         default="Indicator Lab",
         key="workspace",
         label_visibility="collapsed",
@@ -32,7 +33,9 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
-    if workspace == "Stock Analyzer":
+    if workspace == "Screener":
+        show_screener(root, config, offline=source == "Offline demo")
+    elif workspace == "Stock Analyzer":
         show_analyzer(root, config, offline=source == "Offline demo")
     elif source == "Offline demo":
         show_demo()

@@ -59,7 +59,11 @@ def parse_stocks(records: list) -> dict[str, Stock]:
 def fetch_stocks() -> dict[str, Stock]:
     """Download only public metadata. The Upstox account token is unnecessary here."""
     try:
-        response = requests.get(NSE_URL, timeout=(5, 30))
+        try:
+            response = requests.get(NSE_URL, timeout=(5, 30))
+        except requests.Timeout:
+            # Retry this public directory once when connection setup is slow.
+            response = requests.get(NSE_URL, timeout=(18, 30))
         response.raise_for_status()
     except requests.RequestException as exc:
         raise RuntimeError("Could not download the NSE list. Check your connection.") from exc
