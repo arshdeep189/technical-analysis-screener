@@ -19,6 +19,7 @@ from quantlens.data.demo import (
     rsi_history,
     spike_history,
     stochastic_history,
+    volume_history,
 )
 from quantlens.data.upstox import UpstoxError
 from quantlens.indicators.momentum import rsi_details
@@ -26,8 +27,10 @@ from quantlens.indicators.trend import ema, sma
 from quantlens.ui.bollinger import BOLLINGER_DEMO, show_bollinger
 from quantlens.ui.directional import DIRECTIONAL_DEMO, show_directional
 from quantlens.ui.macd import MACD_DEMO, show_macd
+from quantlens.ui.overview import show_overview
 from quantlens.ui.stochastic import STOCHASTIC_DEMO, show_stochastic
 from quantlens.ui.stock_picker import load_stocks, stock_picker
+from quantlens.ui.volume import VOLUME_DEMO, show_volume
 from quantlens.visualization.momentum import price_and_rsi
 
 SPIKE = "One-day spike"
@@ -36,25 +39,33 @@ LAST_LOAD = "quantlens_loaded_nse"
 
 
 def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool = False) -> None:
-    defaults = {MACD_DEMO: 1, BOLLINGER_DEMO: 2, DIRECTIONAL_DEMO: 3, STOCHASTIC_DEMO: 4}
+    lessons = {
+        MACD_DEMO: "MACD",
+        BOLLINGER_DEMO: "Bollinger Bands",
+        DIRECTIONAL_DEMO: "ATR & ADX",
+        STOCHASTIC_DEMO: "Stochastic",
+        VOLUME_DEMO: "OBV & RVOL",
+    }
+    views = {
+        "MACD": show_macd,
+        "Bollinger Bands": show_bollinger,
+        "ATR & ADX": show_directional,
+        "Stochastic": show_stochastic,
+        "OBV & RVOL": show_volume,
+    }
+    options = ["Trend & RSI", *views, "All indicators"]
     view = st.radio(
         "Indicator view",
-        ["Trend & RSI", "MACD", "Bollinger Bands", "ATR & ADX", "Stochastic"],
-        index=defaults.get(title, 0) if lesson else 0,
+        options,
+        index=options.index(lessons.get(title, "Trend & RSI")) if lesson else 0,
         horizontal=True,
         key=f"indicator_{title}" if lesson else "indicator_view",
     )
-    if view == "Stochastic":
-        show_stochastic(title, prices, source, lesson=lesson)
+    if view == "All indicators":
+        show_overview(title, prices, source)
         return
-    if view == "ATR & ADX":
-        show_directional(title, prices, source, lesson=lesson)
-        return
-    if view == "Bollinger Bands":
-        show_bollinger(title, prices, source, lesson=lesson)
-        return
-    if view == "MACD":
-        show_macd(title, prices, source, lesson=lesson)
+    if view in views:
+        views[view](title, prices, source, lesson=lesson)
         return
     label, moving_controls, rsi_controls = st.columns([3, 1, 1])
     label.subheader(title)
@@ -171,6 +182,7 @@ def show_demo() -> None:
         BOLLINGER_DEMO: bollinger_history,
         DIRECTIONAL_DEMO: directional_history,
         STOCHASTIC_DEMO: stochastic_history,
+        VOLUME_DEMO: volume_history,
     }
     scenario = st.selectbox("Price pattern", [*SCENARIOS, *lessons])
     lesson = scenario in lessons

@@ -117,3 +117,10 @@ def _ohlc_history(sessions: list[tuple[int, int, int, int]]) -> pd.DataFrame:
             for day, ohlc in zip(dates, sessions, strict=True)
         ]
     )
+
+
+def volume_history() -> pd.DataFrame:
+    """Two 3x volume days, one with an unchanged close and one with a lower close."""
+    prices = _example_history([100, 102, 101, 101, 103, 102, 99])
+    prices["volume"] = [1_000, 1_200, 800, 3_000, 2_000, 1_000, 6_000]
+    return prices
