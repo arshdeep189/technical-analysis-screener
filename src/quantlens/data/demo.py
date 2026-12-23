@@ -38,3 +38,18 @@ def demo_history(scenario: str) -> pd.DataFrame:
         previous = close
 
     return parse_daily_candles(candles)
+
+
+def spike_history() -> pd.DataFrame:
+    """Seven fictional sessions for the hand calculation in the moving average lesson."""
+    days = pd.bdate_range("2025-01-06", periods=7)
+    closes = [100, 100, 100, 112, 100, 100, 100]
+    candles = []
+    opening = 100
+    for day, close in zip(days, closes, strict=True):
+        timestamp = f"{day.date()}T00:00:00+05:30"
+        high = max(opening, close) + 1
+        low = min(opening, close) - 1
+        candles.append([timestamp, opening, high, low, close, 100_000, 0])
+        opening = close
+    return parse_daily_candles(candles)
