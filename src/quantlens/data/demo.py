@@ -71,3 +71,27 @@ def macd_history() -> pd.DataFrame:
 def bollinger_history() -> pd.DataFrame:
     """Two ten-rupee moves separated by five identical closes."""
     return _example_history([100] * 5 + [90] + [100] * 5 + [110])
+
+
+def directional_history() -> pd.DataFrame:
+    """A gap up followed by a reversal and a strengthening downtrend."""
+    # Open, high, low, close. Day 4 trades entirely above the prior close of 104.
+    sessions = [
+        (99, 102, 98, 100),
+        (100, 104, 100, 102),
+        (102, 105, 102, 104),
+        (109, 112, 109, 110),
+        (110, 110, 107, 108),
+        (107, 107, 103, 104),
+        (103, 103, 99, 100),
+        (99, 99, 95, 96),
+        (95, 95, 91, 92),
+        (91, 91, 87, 88),
+    ]
+    dates = pd.bdate_range("2025-01-06", periods=len(sessions))
+    return parse_daily_candles(
+        [
+            [f"{day.date()}T00:00:00+05:30", *ohlc, 100_000, 0]
+            for day, ohlc in zip(dates, sessions, strict=True)
+        ]
+    )
