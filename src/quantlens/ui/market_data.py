@@ -10,10 +10,18 @@ import streamlit as st
 
 from quantlens.data.cache import TTL_SECONDS, load_history
 from quantlens.data.candles import IST
-from quantlens.data.demo import SCENARIOS, demo_history, macd_history, rsi_history, spike_history
+from quantlens.data.demo import (
+    SCENARIOS,
+    bollinger_history,
+    demo_history,
+    macd_history,
+    rsi_history,
+    spike_history,
+)
 from quantlens.data.upstox import UpstoxError
 from quantlens.indicators.momentum import rsi_details
 from quantlens.indicators.trend import ema, sma
+from quantlens.ui.bollinger import BOLLINGER_DEMO, show_bollinger
 from quantlens.ui.macd import MACD_DEMO, show_macd
 from quantlens.ui.stock_picker import load_stocks, stock_picker
 from quantlens.visualization.momentum import price_and_rsi
@@ -24,13 +32,17 @@ LAST_LOAD = "quantlens_loaded_nse"
 
 
 def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool = False) -> None:
+    defaults = {MACD_DEMO: 1, BOLLINGER_DEMO: 2}
     view = st.radio(
         "Indicator view",
-        ["Trend & RSI", "MACD"],
-        index=1 if lesson and title == MACD_DEMO else 0,
+        ["Trend & RSI", "MACD", "Bollinger Bands"],
+        index=defaults.get(title, 0) if lesson else 0,
         horizontal=True,
         key=f"indicator_{title}" if lesson else "indicator_view",
     )
+    if view == "Bollinger Bands":
+        show_bollinger(title, prices, source, lesson=lesson)
+        return
     if view == "MACD":
         show_macd(title, prices, source, lesson=lesson)
         return
@@ -142,7 +154,12 @@ def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool =
 def show_demo() -> None:
     st.session_state.pop(LAST_LOAD, None)
     st.info("Synthetic prices for practice. Dates are weekdays and may include market holidays.")
-    lessons = {SPIKE: spike_history, RSI_DEMO: rsi_history, MACD_DEMO: macd_history}
+    lessons = {
+        SPIKE: spike_history,
+        RSI_DEMO: rsi_history,
+        MACD_DEMO: macd_history,
+        BOLLINGER_DEMO: bollinger_history,
+    }
     scenario = st.selectbox("Price pattern", [*SCENARIOS, *lessons])
     lesson = scenario in lessons
     prices = lessons[scenario]() if lesson else demo_history(scenario)

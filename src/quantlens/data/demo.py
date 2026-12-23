@@ -66,3 +66,8 @@ def _example_history(closes: list[int]) -> pd.DataFrame:
 def macd_history() -> pd.DataFrame:
     """Nine fictional closes. The histogram turns negative with MACD still positive."""
     return _example_history([100, 100, 100, 100, 100, 112, 122, 116, 112])
+
+
+def bollinger_history() -> pd.DataFrame:
+    """Two ten-rupee moves separated by five identical closes."""
+    return _example_history([100] * 5 + [90] + [100] * 5 + [110])
