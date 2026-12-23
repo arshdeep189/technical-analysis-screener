@@ -1,5 +1,7 @@
 """Combine all ten Phase 3 indicators on a single instrument's trading sessions."""
 
+from dataclasses import dataclass
+
 import pandas as pd
 
 from quantlens.indicators.directional import directional_details
@@ -25,12 +27,29 @@ GROUPS = {
 }
 
 
-def build_indicator_table(prices: pd.DataFrame) -> pd.DataFrame:
-    """Return the standard indicator columns, retaining every session and warm-up NaN.
+@dataclass(frozen=True)
+class IndicatorSettings:
+    """Common parameters for the chart and the standard indicator snapshot."""
 
-    Supply one stock at a time. All functions use the history up through the current
-    row. The UI controls for individual lessons do not modify these defaults.
-    """
+    sma_period: int = 20
+    ema_period: int = 20
+    rsi_period: int = 14
+    fast: int = 12
+    slow: int = 26
+    signal: int = 9
+    band_period: int = 20
+    multiplier: float = 2.0
+    wilder: int = 14
+    lookback: int = 14
+    smooth_k: int = 3
+    smooth_d: int = 3
+    volume_period: int = 20
+
+
+def calculate_indicators(
+    prices: pd.DataFrame, settings: IndicatorSettings = IndicatorSettings()
+) -> pd.DataFrame:
+    """Compute on the complete history. Keep column names independent of the settings."""
     if not isinstance(prices, pd.DataFrame):
         raise TypeError("Expected one pandas DataFrame of daily prices.")
     if not prices.columns.is_unique:
@@ -41,25 +60,37 @@ def build_indicator_table(prices: pd.DataFrame) -> pd.DataFrame:
 
     close = prices["close"]
     hlc = prices["high"], prices["low"], close
-    direction = directional_details(*hlc, period=14)
-    volume = volume_details(close, prices["volume"], period=20)
-    bands = bollinger_details(close, period=20, multiplier=2.0).rename(
+    p = settings
+    direction = directional_details(*hlc, period=p.wilder)
+    volume = volume_details(close, prices["volume"], period=p.volume_period)
+    bands = bollinger_details(close, period=p.band_period, multiplier=p.multiplier).rename(
         columns={"upper": "bb_upper", "middle": "bb_middle", "lower": "bb_lower"}
     )
     return pd.concat(
         [
-            sma(close, 20).rename("sma_20"),
-            ema(close, 20).rename("ema_20"),
-            rsi(close, 14).rename("rsi_14"),
-            macd(close, 12, 26, 9),
+            sma(close, p.sma_period).rename("sma"),
+            ema(close, p.ema_period).rename("ema"),
+            rsi(close, p.rsi_period).rename("rsi"),
+            macd(close, p.fast, p.slow, p.signal),
             bands[["bb_upper", "bb_middle", "bb_lower", "percent_b", "bandwidth_pct"]],
-            direction[["tr", "atr", "adx", "plus_di", "minus_di", "dx"]].rename(
-                columns={"atr": "atr_14", "adx": "adx_14"}
-            ),
-            stochastic(*hlc, 14, 3, 3),
-            volume[["obv", "avg_volume", "rvol"]].rename(
-                columns={"avg_volume": "avg_volume_20", "rvol": "rvol_20"}
-            ),
+            direction[["tr", "atr", "adx", "plus_di", "minus_di", "dx"]],
+            stochastic(*hlc, p.lookback, p.smooth_k, p.smooth_d),
+            volume[["obv", "avg_volume", "rvol"]],
         ],
         axis=1,
+    )
+
+
+def build_indicator_table(prices: pd.DataFrame) -> pd.DataFrame:
+    """Keep the Phase 3 snapshot, tests and CSV on their original fixed defaults."""
+    return calculate_indicators(prices).rename(
+        columns={
+            "sma": "sma_20",
+            "ema": "ema_20",
+            "rsi": "rsi_14",
+            "atr": "atr_14",
+            "adx": "adx_14",
+            "avg_volume": "avg_volume_20",
+            "rvol": "rvol_20",
+        }
     )

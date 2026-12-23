@@ -21,6 +21,7 @@ from quantlens.data.demo import (
     stochastic_history,
     volume_history,
 )
+from quantlens.data.nse import Stock
 from quantlens.data.upstox import UpstoxError
 from quantlens.indicators.momentum import rsi_details
 from quantlens.indicators.trend import ema, sma
@@ -206,22 +207,38 @@ def show_nse(root: Path, config: dict[str, str | None]) -> None:
     left, right = st.columns(2)
     start = left.date_input("From", date(2025, 1, 1), max_value=yesterday)
     end = right.date_input("Through", date(2025, 1, 31), max_value=yesterday)
+    loaded = request_history(root, config, stock, start, end)
+    if loaded is not None:
+        show_prices(stock.symbol, *loaded)
+
+
+def request_history(
+    root: Path,
+    config: dict[str, str | None],
+    stock: Stock,
+    start: date,
+    end: date,
+    *,
+    state_key: str = LAST_LOAD,
+    sidebar: bool = False,
+) -> tuple[pd.DataFrame, str] | None:
+    """Share cache and refresh behavior while keeping each workspace's selection separate."""
     # A period change reruns Streamlit. Reuse only the exact selection we just loaded.
     selection = (stock.instrument_key, start, end)
-    saved = st.session_state.get(LAST_LOAD)
+    saved = st.session_state.get(state_key)
     if saved and (saved[0] != selection or time() - saved[1].fetched_at >= TTL_SECONDS):
-        st.session_state.pop(LAST_LOAD)
+        st.session_state.pop(state_key)
         saved = None
     if not start or not end or start > end:
         st.warning("Choose a start date on or before the end date.")
         return
 
     st.caption("Load reuses saved prices for 24 hours. Refresh always requests new prices.")
-    load, force = st.columns(2)
+    load, force = (st, st) if sidebar else st.columns(2)
     clicked = load.button("Load daily prices", type="primary")
     refresh = force.button("Refresh from Upstox")
     if clicked or refresh:
-        st.session_state.pop(LAST_LOAD, None)
+        st.session_state.pop(state_key, None)
         try:
             with st.spinner("Loading daily candles…"):
                 result = load_history(
@@ -240,7 +257,7 @@ def show_nse(root: Path, config: dict[str, str | None]) -> None:
                 "Cannot access the local price cache. Check DATABASE_PATH and folder permissions."
             )
             return
-        st.session_state[LAST_LOAD] = (selection, result)
+        st.session_state[state_key] = (selection, result)
     elif saved:
         result = saved[1]
     else:
@@ -248,8 +265,4 @@ def show_nse(root: Path, config: dict[str, str | None]) -> None:
 
     source = "SQLite cache" if result.cached else "Upstox API"
     fetched = datetime.fromtimestamp(result.fetched_at, IST)
-    show_prices(
-        stock.symbol,
-        result.prices,
-        f"Source · {source}  |  Fetched {fetched:%d %b %Y, %H:%M:%S} IST",
-    )
+    return result.prices, f"Source · {source}  |  Fetched {fetched:%d %b %Y, %H:%M:%S} IST"
