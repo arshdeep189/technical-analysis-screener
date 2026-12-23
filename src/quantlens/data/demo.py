@@ -61,3 +61,8 @@ def _example_history(closes: list[int]) -> pd.DataFrame:
         candles.append([timestamp, opening, high, low, close, 100_000, 0])
         opening = close
     return parse_daily_candles(candles)
+
+
+def macd_history() -> pd.DataFrame:
+    """Nine fictional closes. The histogram turns negative with MACD still positive."""
+    return _example_history([100, 100, 100, 100, 100, 112, 122, 116, 112])
