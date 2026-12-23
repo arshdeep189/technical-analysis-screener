@@ -22,3 +22,17 @@ def validate_series(close: pd.Series, period: int) -> tuple[np.ndarray, int]:
     if not np.isfinite(values).all():
         raise ValueError("All values must be finite. Check for missing or infinite data.")
     return values, int(period)
+
+
+def validate_hlc(
+    high: pd.Series, low: pd.Series, close: pd.Series, period: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+    """Reject misaligned or impossible candles before computing any differences."""
+    h, n = validate_series(high, period)
+    low_values, _ = validate_series(low, n)
+    c, _ = validate_series(close, n)
+    if not high.index.equals(close.index) or not low.index.equals(close.index):
+        raise ValueError("High, low and close must have identical session indexes.")
+    if np.any(h < low_values) or np.any(c > h) or np.any(c < low_values):
+        raise ValueError("Each candle must satisfy low <= close <= high.")
+    return h, low_values, c, n

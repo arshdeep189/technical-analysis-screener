@@ -88,6 +88,28 @@ def directional_history() -> pd.DataFrame:
         (95, 95, 91, 92),
         (91, 91, 87, 88),
     ]
+    return _ohlc_history(sessions)
+
+
+def stochastic_history() -> pd.DataFrame:
+    """An old high leaves the window while the close stays at 110."""
+    return _ohlc_history(
+        [
+            (112, 120, 106, 109),
+            (109, 110, 100, 104),
+            (104, 110, 102, 110),
+            (108, 110, 103, 110),
+            (110, 110, 100, 104),
+            (104, 105, 100, 101),
+            (101, 103, 100, 100),
+            (100, 110, 100, 108),
+            (108, 110, 107, 110),
+        ]
+    )
+
+
+def _ohlc_history(sessions: list[tuple[int, int, int, int]]) -> pd.DataFrame:
+    """Build consistent dated candles from open, high, low and close tuples."""
     dates = pd.bdate_range("2025-01-06", periods=len(sessions))
     return parse_daily_candles(
         [

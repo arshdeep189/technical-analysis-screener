@@ -3,19 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from quantlens.indicators._validation import validate_series
-
-
-def _inputs(high, low, close, period):
-    """Reject misaligned or impossible candles before computing any differences."""
-    h, n = validate_series(high, period)
-    low_values, _ = validate_series(low, n)
-    c, _ = validate_series(close, n)
-    if not high.index.equals(close.index) or not low.index.equals(close.index):
-        raise ValueError("High, low and close must have identical session indexes.")
-    if np.any(h < low_values) or np.any(c > h) or np.any(c < low_values):
-        raise ValueError("Each candle must satisfy low <= close <= high.")
-    return h, low_values, c, n
+from quantlens.indicators._validation import validate_hlc
 
 
 def _ranges(high, low, close):
@@ -63,13 +51,13 @@ def _ratio(numerator, denominator):
 
 def true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
     """Return gap-aware ranges, beginning on the second session."""
-    h, lows, c, _ = _inputs(high, low, close, 2)
+    h, lows, c, _ = validate_hlc(high, low, close, 2)
     return pd.Series(_ranges(h, lows, c), index=close.index, name="TR")
 
 
 def atr(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> pd.Series:
     """Average True Range in price units. First valid on session period + 1."""
-    h, lows, c, n = _inputs(high, low, close, period)
+    h, lows, c, n = validate_hlc(high, low, close, period)
     result = _wilder_mean(_ranges(h, lows, c), n, start=1)
     return pd.Series(result, index=close.index, name=f"ATR_{n}")
 
@@ -78,7 +66,7 @@ def directional_details(
     high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14
 ) -> pd.DataFrame:
     """Compute ATR and the directional system together, sharing one True Range array."""
-    h, lows, c, n = _inputs(high, low, close, period)
+    h, lows, c, n = validate_hlc(high, low, close, period)
     tr = _ranges(h, lows, c)
     average = _wilder_mean(tr, n, start=1)
 
