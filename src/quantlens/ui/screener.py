@@ -23,6 +23,7 @@ from quantlens.screening.rules import (
 )
 from quantlens.screening.universe import Batch, demo_batch, load_watchlist
 from quantlens.ui import nifty50, stock_picker
+from quantlens.ui.market import show_market
 
 SAVED = "screen_loaded_batch"
 NUMBER = "Number"
@@ -125,16 +126,30 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
     return None
 
 
-def _controls():
-    preset = st.selectbox("Starting rules", list(PRESETS), key="screen_preset")
+def _controls(saved):
+    presets = list(PRESETS)
+    preset = st.selectbox(
+        "Starting rules",
+        presets,
+        index=presets.index(saved.get("screen_preset", presets[0])),
+        key="screen_preset",
+    )
     rules = PRESETS[preset]
-    mode = st.radio("Combine rules", ["AND", "OR"], horizontal=True, key="screen_logic")
+    modes = ["AND", "OR"]
+    mode = st.radio(
+        "Combine rules",
+        modes,
+        index=modes.index(saved.get("screen_logic", "AND")),
+        horizontal=True,
+        key="screen_logic",
+    )
     st.caption("All conditions must pass." if mode == "AND" else "One passing condition is enough.")
-    n = st.number_input("Number of rules", 1, 6, len(rules), step=1, key=f"screen_count_{preset}")
+    key = f"screen_count_{preset}"
+    n = st.number_input("Number of rules", 1, 6, saved.get(key, len(rules)), step=1, key=key)
     return preset, mode, n
 
 
-def _builder(preset, count):
+def _builder(preset, count, saved):
     defaults = PRESETS[preset]
     rules = []
     for i in range(count):
@@ -145,7 +160,7 @@ def _builder(preset, count):
         lhs = a.selectbox(
             "Indicator",
             list(LABELS),
-            index=list(LABELS).index(initial.left),
+            index=list(LABELS).index(saved.get(key + "_left", initial.left)),
             format_func=LABELS.get,
             key=key + "_left",
             label_visibility=visibility,
@@ -153,7 +168,7 @@ def _builder(preset, count):
         op = b.selectbox(
             "Condition",
             OPERATORS,
-            index=OPERATORS.index(initial.op),
+            index=OPERATORS.index(saved.get(key + "_op", initial.op)),
             key=key + "_op",
             label_visibility=visibility,
         )
@@ -162,7 +177,7 @@ def _builder(preset, count):
         rhs = c.selectbox(
             "Compare with",
             options,
-            index=options.index(default),
+            index=options.index(saved.get(key + "_right_" + lhs, default)),
             format_func=lambda value: LABELS.get(value, value),
             key=key + "_right_" + lhs,
             label_visibility=visibility,
@@ -171,7 +186,7 @@ def _builder(preset, count):
             threshold = 0.0 if isinstance(initial.right, str) else float(initial.right)
             rhs = d.number_input(
                 "Threshold",
-                value=threshold,
+                value=saved.get(key + "_value_" + lhs, threshold),
                 step=0.5,
                 format="%.4f",
                 key=key + "_value_" + lhs,
@@ -189,7 +204,7 @@ def _builder(preset, count):
     return rules
 
 
-def _results(batch, rules, mode, offline):
+def _results(batch, rules, mode, offline, saved):
     if batch.membership:
         st.caption(
             f"Nifty 50 · {batch.membership.source} · "
@@ -246,7 +261,7 @@ def _results(batch, rules, mode, offline):
         st.caption(
             "Incomplete means a required reading is unavailable, often due to short history."
         )
-    only = st.checkbox("Matches only", key="screen_only")
+    only = st.checkbox("Matches only", value=saved.get("screen_only", False), key="screen_only")
     visible = results.loc[results.Result == MATCH] if only else results
     if visible.empty:
         st.info("No matches. Clear Matches only to inspect all stocks.")
@@ -283,7 +298,9 @@ def _results(batch, rules, mode, offline):
         )
 
 
-def show_screener(root: Path, config: dict[str, str | None], *, offline: bool) -> None:
+def show_screener(
+    root: Path, config: dict[str, str | None], *, offline: bool, market: bool = False
+) -> None:
     st.html(
         "<style>.stMainBlockContainer {padding-top:3.5rem;}"
         "@media (min-width:900px){.stMainBlockContainer {padding-left:2.5rem;"
@@ -291,9 +308,23 @@ def show_screener(root: Path, config: dict[str, str | None], *, offline: bool) -
         "div[data-testid='stMetricValue'] {font-size:clamp(1rem,2vw,1.75rem);}</style>"
     )
     with st.sidebar:
-        st.subheader("Stock Screener")
+        st.subheader("Market overview" if market else "Stock Screener")
         batch = _universe(root, config, offline)
-        preset, mode, count = _controls()
+    if market:
+        # Keep a separate copy while the builder widgets are absent across reruns.
+        if "saved_builder" not in st.session_state:
+            st.session_state["saved_builder"] = {
+                key: st.session_state[key]
+                for key in st.session_state
+                if key.startswith("screen_")
+                and key
+                not in {SAVED, "screen_symbols", "screen_universe", "screen_end", "screen_inspect"}
+            }
+        show_market(root, config, batch, offline=offline)
+        return
+    saved = st.session_state.pop("saved_builder", {})
+    with st.sidebar:
+        preset, mode, count = _controls(saved)
         with st.expander("How rules work"):
             st.write(
                 "Above tests the latest values. Crosses above also requires the prior left "
@@ -305,7 +336,7 @@ def show_screener(root: Path, config: dict[str, str | None], *, offline: bool) -
                 "another rule decides the result."
             )
     st.subheader("Screening rules")
-    rules = _builder(preset, count)
+    rules = _builder(preset, count, saved)
     st.caption("`" + f" {mode} ".join(r.label for r in rules) + "`")
     if batch is None:
         if st.session_state.get("screen_universe") == "Nifty 50":
@@ -318,4 +349,4 @@ def show_screener(root: Path, config: dict[str, str | None], *, offline: bool) -
                 "Select stocks in the sidebar and click Load watchlist. Rule edits reuse prices."
             )
         return
-    _results(batch, rules, mode, offline)
+    _results(batch, rules, mode, offline, saved)

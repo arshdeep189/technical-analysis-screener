@@ -17,11 +17,11 @@ def main() -> None:
     # Missing configuration defaults to the self-contained sample data.
     demo = (config.get("DEMO_MODE") or "true").strip().lower() != "false"
 
-    title, switch, data = st.columns([1, 1.8, 1.2], vertical_alignment="center")
-    title.title("QuantLens")
+    title, switch, data = st.columns([1, 2.2, 1.2], vertical_alignment="center")
+    title.title("QuantLens", anchor=False)
     workspace = switch.segmented_control(
         "Workspace",
-        ["Indicator Lab", "Stock Analyzer", "Screener"],
+        ["Indicator Lab", "Stock Analyzer", "Screener", "Market"],
         default="Indicator Lab",
         key="workspace",
         label_visibility="collapsed",
@@ -33,8 +33,8 @@ def main() -> None:
         horizontal=True,
         label_visibility="collapsed",
     )
-    if workspace == "Screener":
-        show_screener(root, config, offline=source == "Offline demo")
+    if workspace in ("Screener", "Market"):
+        show_screener(root, config, offline=source == "Offline demo", market=workspace == "Market")
     elif workspace == "Stock Analyzer":
         show_analyzer(root, config, offline=source == "Offline demo")
     elif source == "Offline demo":

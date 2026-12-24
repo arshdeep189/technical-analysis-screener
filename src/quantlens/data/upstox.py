@@ -1,4 +1,4 @@
-"""Upstox V3 historical data for one NSE equity and one date range."""
+"""Upstox V3 historical data for an NSE equity or the Nifty 50 benchmark."""
 
 import re
 from datetime import date
@@ -9,6 +9,7 @@ import requests
 
 from quantlens.data.candles import parse_daily_candles
 
+NIFTY_INDEX = "NSE_INDEX|Nifty 50"
 BASE_URL = "https://api.upstox.com/v3/historical-candle"
 
 
@@ -26,8 +27,10 @@ def fetch_daily_candles(
     """Fetch an inclusive date range, returning validated OHLCV rows oldest first."""
     if not access_token or not access_token.strip():
         raise ValueError("Set UPSTOX_ACCESS_TOKEN in your local .env file.")
-    if not re.fullmatch(r"NSE_EQ\|IN[A-Z0-9]{9}[0-9]", instrument_key):
-        raise ValueError("Expected an NSE_EQ instrument key with a 12-character Indian ISIN.")
+    if instrument_key != NIFTY_INDEX and not re.fullmatch(
+        r"NSE_EQ\|IN[A-Z0-9]{9}[0-9]", instrument_key
+    ):
+        raise ValueError("Expected an NSE_EQ equity key or the Nifty 50 index.")
     if type(from_date) is not date or type(to_date) is not date:
         raise ValueError("Use datetime.date objects for both dates.")
     if from_date > to_date:
