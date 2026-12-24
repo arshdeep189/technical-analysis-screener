@@ -3,17 +3,21 @@
 import pandas as pd
 import plotly.graph_objects as go
 
+# Keep the same line identities across the lab and the candlestick chart.
+SMA_LINE = {"color": "#2183E3", "dash": "dash"}
+EMA_LINE = {"color": "#DF7628", "dash": "solid"}
+
 
 def moving_average_chart(table: pd.DataFrame, period: int) -> go.Figure:
     """Use only observed sessions on the x-axis, including nonstandard trading days."""
     figure = go.Figure()
     dates = table.index.strftime("%d %b %Y").tolist()
     traces = [
-        ("close", "Close", "#8493A8", "solid"),
-        (f"SMA_{period}", f"SMA {period}", "#2183E3", "dash"),
-        (f"EMA_{period}", f"EMA {period}", "#DF7628", "solid"),
+        ("close", "Close", {"color": "#8493A8", "dash": "solid"}),
+        (f"SMA_{period}", f"SMA {period}", SMA_LINE),
+        (f"EMA_{period}", f"EMA {period}", EMA_LINE),
     ]
-    for column, label, color, dash in traces:
+    for column, label, style in traces:
         values = table[column]
         count = values.count()
         if count == 0:
@@ -24,7 +28,7 @@ def moving_average_chart(table: pd.DataFrame, period: int) -> go.Figure:
                 y=values.tolist(),
                 mode="lines+markers" if len(table) <= 12 or count == 1 else "lines",
                 name=label,
-                line={"color": color, "dash": dash, "width": 2.4},
+                line={**style, "width": 2.4},
                 marker={"size": 7},
                 connectgaps=False,
                 hovertemplate=label + "   ₹%{y:,.2f}<extra></extra>",

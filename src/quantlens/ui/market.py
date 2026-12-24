@@ -10,6 +10,7 @@ from quantlens.analytics.market import Overview, index_change, market_csv, marke
 from quantlens.data.cache import TTL_SECONDS, load_history
 from quantlens.data.upstox import NIFTY_INDEX, UpstoxError
 from quantlens.screening.universe import Batch
+from quantlens.ui.workspace import detail, empty_view, fraction, note, plot, stock_rows
 from quantlens.visualization.market import market_map
 
 
@@ -84,7 +85,7 @@ def _leaders(overview):
             column.caption("No gains." if rising else "No losses.")
         else:
             column.dataframe(
-                rows,
+                stock_rows(rows),
                 hide_index=True,
                 column_config={
                     "Close": st.column_config.NumberColumn(format="₹%.2f"),
@@ -95,9 +96,10 @@ def _leaders(overview):
 
 def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, *, offline: bool):
     if batch is None:
-        st.info(
+        empty_view(
+            "See how many stocks moved together",
             "Choose a watchlist or Nifty 50 in the sidebar and load prices. "
-            "An existing Screener selection carries over automatically."
+            "An existing Screener selection carries over automatically.",
         )
         return
     if batch.failures:
@@ -149,8 +151,12 @@ def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, 
         f"{mean:+.2f}%" if mean is not None else "—",
         help="Each stock with both closes has one vote, regardless of company size.",
     )
+    fraction(a, stats["Advances"], len(moves), "up")
+    fraction(b, stats["Declines"], len(moves), "down")
+    fraction(c, stats["Unchanged"], len(moves), "neutral")
+    detail(d, f"{len(moves)} comparable moves")
     if not moves.empty:
-        st.plotly_chart(market_map(overview), config={"displayModeBar": False})
+        plot(market_map(overview))
         st.caption(
             "Equal area per stock · Green for gains, red for losses. "
             "Hover for prices or click a group to zoom."
@@ -179,6 +185,12 @@ def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, 
             "A dash or empty reading means unavailable. SMA and RSI need different "
             "amounts of history. The export includes every selected stock."
         )
+    if offline:
+        with st.sidebar:
+            note(
+                "Equal weighting",
+                "Each tile represents one stock. Select an industry to inspect its members.",
+            )
     if not offline and not moves.empty:
         with st.sidebar:
             _benchmark(root, config, overview)

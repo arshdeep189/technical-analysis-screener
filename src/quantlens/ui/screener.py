@@ -27,6 +27,7 @@ from quantlens.screening.rules import (
 from quantlens.screening.universe import Batch, demo_batch, load_watchlist
 from quantlens.ui import nifty50, stock_picker
 from quantlens.ui.market import show_market
+from quantlens.ui.workspace import detail, empty_view, fraction, stock_rows
 
 SAVED = "screen_loaded_batch"
 NUMBER = "Number"
@@ -87,6 +88,7 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
         min_value=date(2000, 1, 1),
         max_value=yesterday,
         key="screen_end",
+        format="DD/MM/YYYY",
     )
     identity = scope, tuple(stocks), end, membership, unavailable
     saved = st.session_state.get(SAVED)
@@ -98,11 +100,13 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
             st.session_state.pop(SAVED, None)
             saved = None
 
-    st.caption("Uses the Analyzer’s 24-hour cache. Temporary failures may retry once.")
     action = "Load Nifty 50" if membership else "Load watchlist"
-    if membership:
-        st.caption(f"Loads up to {len(stocks)} price histories sequentially.")
-    if st.button(action, type="primary", disabled=not stocks or not end):
+    if st.button(
+        action,
+        type="primary",
+        disabled=not stocks or not end,
+        help="Reuses the Analyzer’s 24-hour cache. Temporary failures may retry once.",
+    ):
         st.session_state.pop(SAVED, None)
         bar = st.progress(0.0)
         try:
@@ -120,6 +124,8 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
         result.failures.update(unavailable)
         saved = identity, result
         st.session_state[SAVED] = saved
+    if not saved and membership:
+        st.caption(f"Up to {len(stocks)} histories · Same members for all dates.")
     if saved:
         batch = saved[1]
         st.caption(f"{batch.cached} from SQLite · {len(batch.tables) - batch.cached} from Upstox")
@@ -268,6 +274,10 @@ def _results(batch, rules, mode, offline, saved):
         int(unavailable),
         help="Incomplete rules, older last sessions or a loading error.",
     )
+    detail(scope, f"{len(results)} loaded")
+    fraction(yes, int(counts.get(MATCH, 0)), total, "up")
+    fraction(no, int(counts.get(MISS, 0)), total, "neutral")
+    fraction(unknown, int(unavailable), total, "missing")
     if counts.get("Stale", 0):
         st.info("Stale stocks ended before the latest session in this watchlist and are excluded.")
     if counts.get(UNKNOWN, 0):
@@ -286,8 +296,15 @@ def _results(batch, rules, mode, offline, saved):
             for key in visible.columns
             if key not in ("Symbol", "Result", "Session", "Industry")
         }
+        formats["Change %"] = st.column_config.NumberColumn(format="%+.2f%%")
+        formats["Close"] = st.column_config.NumberColumn(format="₹%.2f")
+        formats["Symbol"] = st.column_config.TextColumn(pinned=True)
         st.dataframe(
-            visible, hide_index=True, column_config=formats, height=min(420, 38 + 35 * len(visible))
+            stock_rows(visible),
+            hide_index=True,
+            column_config=formats,
+            placeholder="—",
+            height=min(420, 38 + 35 * len(visible)),
         )
 
     candidates = visible.loc[visible.Result != "Stale", "Symbol"].tolist()
@@ -315,14 +332,7 @@ def _results(batch, rules, mode, offline, saved):
 def show_screener(
     root: Path, config: dict[str, str | None], *, offline: bool, market: bool = False
 ) -> None:
-    st.html(
-        "<style>.stMainBlockContainer {padding-top:3.5rem;}"
-        "@media (min-width:900px){.stMainBlockContainer {padding-left:2.5rem;"
-        "padding-right:2.5rem;}}"
-        "div[data-testid='stMetricValue'] {font-size:clamp(1rem,2vw,1.75rem);}</style>"
-    )
     with st.sidebar:
-        st.subheader("Market overview" if market else "Stock Screener")
         batch = _universe(root, config, offline)
     if market:
         # Keep a separate copy while the builder widgets are absent across reruns.
@@ -349,18 +359,21 @@ def show_screener(
                 "use the prior 252 sessions. An incomplete rule stays unknown unless "
                 "another rule decides the result."
             )
-    st.subheader("Screening rules")
-    rules = _builder(preset, count, saved)
-    st.caption("`" + f" {mode} ".join(r.label for r in rules) + "`")
+    with st.container(key="ql_rules"):
+        st.subheader("Screening rules")
+        rules = _builder(preset, count, saved)
+        st.caption("`" + f" {mode} ".join(r.label for r in rules) + "`")
     if batch is None:
         if st.session_state.get("screen_universe") == "Nifty 50":
-            st.info(
+            empty_view(
+                "Screen the Nifty 50",
                 "Check the member list in the sidebar, then click Load Nifty 50. "
-                "Editing rules reuses the loaded prices."
+                "Editing rules reuses the loaded prices.",
             )
         else:
-            st.info(
-                "Select stocks in the sidebar and click Load watchlist. Rule edits reuse prices."
+            empty_view(
+                "Build your watchlist",
+                "Select stocks in the sidebar and click Load watchlist. Rule edits reuse prices.",
             )
         return
     _results(batch, rules, mode, offline, saved)

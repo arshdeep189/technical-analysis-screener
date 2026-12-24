@@ -44,11 +44,6 @@ def choose_members(directory: dict[str, Stock]) -> tuple[Membership, Resolution]
             st.caption("Retry or use a downloaded CSV above.")
             st.button("Retry list", on_click=_refresh)
             return None
-        url = nifty50.SOURCES[membership.source]
-        st.caption(
-            f"[{membership.source}]({url}) · Retrieved {membership.received:%d %b %Y, %H:%M} IST"
-        )
-        st.button("Refresh member list", on_click=_refresh, help="Reload both public lists.")
     resolved = nifty50.resolve_members(membership, directory)
     st.caption(f"{len(resolved.stocks)} of {len(membership.members)} members linked by ISIN.")
     if resolved.errors:
@@ -56,6 +51,12 @@ def choose_members(directory: dict[str, Stock]) -> tuple[Membership, Resolution]
     if resolved.renamed:
         st.caption("Some directory tickers differ. See member details for the exact matches.")
     with st.expander("Member details"):
+        if not manual:
+            url = nifty50.SOURCES[membership.source]
+            st.caption(
+                f"[{membership.source}]({url}) · As of {membership.received:%d %b %Y, %H:%M} IST"
+            )
+            st.button("Refresh member list", on_click=_refresh, help="Reload both public lists.")
         for symbol, reason in resolved.errors.items():
             st.text(f"{symbol} · {reason}")
         for symbol, alias in resolved.renamed.items():
@@ -74,8 +75,5 @@ def choose_members(directory: dict[str, Stock]) -> tuple[Membership, Resolution]
             ),
             hide_index=True,
         )
-    st.caption(
-        "Changing the price date keeps this membership list. Historical scans "
-        "can therefore have survivorship bias."
-    )
+        st.caption("Historical scans use this same membership list and may have survivorship bias.")
     return membership, resolved

@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from quantlens.indicators.macd import macd_details
+from quantlens.ui.workspace import plot
 from quantlens.visualization.macd import macd_chart
 
 MACD_DEMO = "MACD walkthrough"
@@ -56,7 +57,7 @@ def show_macd(title: str, prices: pd.DataFrame, source: str, *, lesson: bool) ->
         )
 
     chart = macd_chart(table, fast, slow, signal, lesson=lesson)
-    st.plotly_chart(chart, config={"displayModeBar": False})
+    plot(chart)
     with st.expander("How MACD is calculated", expanded=example):
         st.write(
             f"Session {slow} gives the first fast minus slow EMA gap. "

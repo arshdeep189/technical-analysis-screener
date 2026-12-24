@@ -32,6 +32,7 @@ from quantlens.ui.overview import show_overview
 from quantlens.ui.stochastic import STOCHASTIC_DEMO, show_stochastic
 from quantlens.ui.stock_picker import load_stocks, stock_picker
 from quantlens.ui.volume import VOLUME_DEMO, show_volume
+from quantlens.ui.workspace import empty_view, note, plot, trend_card
 from quantlens.visualization.momentum import price_and_rsi
 
 SPIKE = "One-day spike"
@@ -55,13 +56,15 @@ def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool =
         "OBV & RVOL": show_volume,
     }
     options = ["Trend & RSI", *views, "All indicators"]
-    view = st.radio(
-        "Indicator view",
-        options,
-        index=options.index(lessons.get(title, "Trend & RSI")) if lesson else 0,
-        horizontal=True,
-        key=f"indicator_{title}" if lesson else "indicator_view",
-    )
+    with st.container(key="ql_tabs"):
+        view = st.radio(
+            "Indicator view",
+            label_visibility="collapsed",
+            options=options,
+            index=options.index(lessons.get(title, "Trend & RSI")) if lesson else 0,
+            horizontal=True,
+            key=f"indicator_{title}" if lesson else "indicator_view",
+        )
     if view == "All indicators":
         show_overview(title, prices, source)
         return
@@ -98,12 +101,26 @@ def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool =
     strength = steps[f"RSI_{rsi_period}"]
     table = prices.join([simple, exponential, strength])
     last, momentum, simple_metric, exp_metric = st.columns(4)
-    last.metric("Last close", f"₹{close.iloc[-1]:,.2f}")
+    trend_card(last, "Last close", f"₹{close.iloc[-1]:,.2f}", close, "mint")
     rsi_ready = len(prices) > rsi_period
-    momentum.metric(f"RSI {rsi_period}", f"{strength.iloc[-1]:.2f}" if rsi_ready else "—")
+    trend_card(
+        momentum,
+        f"RSI {rsi_period}",
+        f"{strength.iloc[-1]:.2f}" if rsi_ready else "—",
+        strength,
+        "purple",
+    )
     ready = len(prices) >= period
-    simple_metric.metric(f"SMA {period}", f"₹{simple.iloc[-1]:,.2f}" if ready else "—")
-    exp_metric.metric(f"EMA {period}", f"₹{exponential.iloc[-1]:,.2f}" if ready else "—")
+    trend_card(
+        simple_metric, f"SMA {period}", f"₹{simple.iloc[-1]:,.2f}" if ready else "—", simple, "blue"
+    )
+    trend_card(
+        exp_metric,
+        f"EMA {period}",
+        f"₹{exponential.iloc[-1]:,.2f}" if ready else "—",
+        exponential,
+        "gold",
+    )
 
     if not rsi_ready:
         st.info(
@@ -123,7 +140,7 @@ def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool =
             "On day 7 the jump leaves the SMA window, while the EMA still carries ₹0.75 of it."
         )
     chart = price_and_rsi(table, period, rsi_period, lesson=lesson)
-    st.plotly_chart(chart, config={"displayModeBar": False})
+    plot(chart)
 
     with st.expander("Daily prices and indicators", expanded=lesson and title == SPIKE):
         st.write(
@@ -175,7 +192,6 @@ def show_prices(title: str, prices: pd.DataFrame, source: str, *, lesson: bool =
 
 def show_demo() -> None:
     st.session_state.pop(LAST_LOAD, None)
-    st.info("Synthetic prices for practice. Dates are weekdays and may include market holidays.")
     lessons = {
         SPIKE: spike_history,
         RSI_DEMO: rsi_history,
@@ -185,13 +201,38 @@ def show_demo() -> None:
         STOCHASTIC_DEMO: stochastic_history,
         VOLUME_DEMO: volume_history,
     }
-    scenario = st.selectbox("Price pattern", [*SCENARIOS, *lessons])
+    with st.sidebar:
+        scenario = st.selectbox("Price pattern", [*SCENARIOS, *lessons])
+        note(
+            "Practice data",
+            "Synthetic prices on weekdays. Try a walkthrough to see each calculation step by step.",
+        )
     lesson = scenario in lessons
     prices = lessons[scenario]() if lesson else demo_history(scenario)
     show_prices(scenario, prices, "Offline demo · Synthetic OHLCV", lesson=lesson)
 
 
 def show_nse(root: Path, config: dict[str, str | None]) -> None:
+    with st.sidebar:
+        picked = _lab_stock(root, config)
+    if picked is not None:
+        stock, loaded = picked
+        if loaded is not None:
+            show_prices(stock.symbol, *loaded)
+        else:
+            empty_view(
+                f"Explore {stock.symbol}",
+                "Choose a date range in the sidebar, then select Load daily prices. "
+                "Change indicator periods without downloading prices again.",
+            )
+    else:
+        empty_view(
+            "Stock directory unavailable",
+            "Retry the download in the sidebar or switch to Offline demo.",
+        )
+
+
+def _lab_stock(root, config):
     try:
         stock = stock_picker()
     except (ValueError, RuntimeError) as exc:
@@ -204,12 +245,9 @@ def show_nse(root: Path, config: dict[str, str | None]) -> None:
 
     # Keep the original January dates so an existing LT cache can be reused.
     yesterday = datetime.now(IST).date() - timedelta(days=1)
-    left, right = st.columns(2)
-    start = left.date_input("From", date(2025, 1, 1), max_value=yesterday)
-    end = right.date_input("Through", date(2025, 1, 31), max_value=yesterday)
-    loaded = request_history(root, config, stock, start, end)
-    if loaded is not None:
-        show_prices(stock.symbol, *loaded)
+    start = st.date_input("From", date(2025, 1, 1), max_value=yesterday, format="DD/MM/YYYY")
+    end = st.date_input("Through", date(2025, 1, 31), max_value=yesterday, format="DD/MM/YYYY")
+    return stock, request_history(root, config, stock, start, end, sidebar=True)
 
 
 def request_history(
@@ -233,7 +271,7 @@ def request_history(
         st.warning("Choose a start date on or before the end date.")
         return
 
-    st.caption("Load reuses saved prices for 24 hours. Refresh always requests new prices.")
+    st.markdown(":small[Load uses the 24-hour cache. Refresh requests new prices.]")
     load, force = (st, st) if sidebar else st.columns(2)
     clicked = load.button("Load daily prices", type="primary")
     refresh = force.button("Refresh from Upstox")

@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from quantlens.indicators.stochastic import stochastic_details
+from quantlens.ui.workspace import plot
 from quantlens.visualization.stochastic import stochastic_chart
 
 STOCHASTIC_DEMO = "Stochastic walkthrough"
@@ -84,7 +85,7 @@ def show_stochastic(title: str, prices: pd.DataFrame, source: str, *, lesson: bo
             "The dotted levels at 20 and 80 are reference points."
         )
     chart = stochastic_chart(table, n, show_raw=lesson and k > 1, lesson=lesson)
-    st.plotly_chart(chart, config={"displayModeBar": False})
+    plot(chart)
 
     with st.expander("How the Stochastic Oscillator is calculated", expanded=example):
         st.latex(r"\mathrm{Raw}\ \%K=100\,\frac{C-L_n}{H_n-L_n}")

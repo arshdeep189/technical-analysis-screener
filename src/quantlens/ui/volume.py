@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from quantlens.indicators.volume import volume_details
+from quantlens.ui.workspace import plot
 from quantlens.visualization.volume import volume_chart
 
 VOLUME_DEMO = "Volume walkthrough"
@@ -69,7 +70,7 @@ def show_volume(title: str, prices: pd.DataFrame, source: str, *, lesson: bool) 
         "red subtracts and grey marks the first session or an unchanged close."
     )
     fig = volume_chart(table, n, lesson=lesson)
-    st.plotly_chart(fig, config={"displayModeBar": False})
+    plot(fig)
     with st.expander("How OBV and RVOL are calculated", expanded=example):
         st.write(
             "Start OBV at the first volume. Add the full volume on a higher close, "

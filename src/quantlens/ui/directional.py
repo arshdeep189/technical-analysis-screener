@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from quantlens.indicators.directional import directional_details
+from quantlens.ui.workspace import plot
 from quantlens.visualization.directional import directional_chart
 
 DIRECTIONAL_DEMO = "ATR & ADX walkthrough"
@@ -89,7 +90,7 @@ def show_directional(title: str, prices: pd.DataFrame, source: str, *, lesson: b
             "The purple ADX line measures strength on a 0–100 scale."
         )
     fig = directional_chart(table, n, lesson=lesson)
-    st.plotly_chart(fig, config={"displayModeBar": False})
+    plot(fig)
     with st.expander("True Range and ATR", expanded=example):
         st.latex(r"TR_t = \max(H_t-L_t,\ |H_t-C_{t-1}|,\ |L_t-C_{t-1}|)")
         if size >= 2:

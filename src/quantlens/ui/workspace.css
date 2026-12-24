@@ -1,0 +1,203 @@
+/* Shared frame. Relative tones inherit the foreground in native light and dark themes. */
+.stApp {
+  --accent: #45deb5;
+  --edge: color-mix(in srgb,currentColor 13%,transparent);
+  --surface: color-mix(in srgb,currentColor 3.7%,transparent);
+  --muted: #A7B5C9;
+  --selected: color-mix(in srgb,var(--accent) 11%,transparent);
+  --ql-radius: 14px;
+}
+.stMainBlockContainer {
+  padding: 1.65rem clamp(1.15rem, 3vw, 3.6rem) 4rem;
+  max-width: 1720px;
+  container: mainarea / inline-size;
+}
+.stAppHeader:empty { height: 0 }
+.stAppHeader { background: transparent; pointer-events: none }
+.stAppHeader button, .stAppHeader a, .stAppHeader [role=button] { pointer-events:auto }
+.stApp:has([data-testid=stExpandSidebarButton]) .stMainBlockContainer { padding-top:3.3rem }
+.stMainBlockContainer > .stVerticalBlock { gap:1.2rem }
+.stApp h3 { font-size:1.34rem; font-weight:620; letter-spacing:-.035em; padding:.1rem 0 }
+.stApp [data-testid=stCaptionContainer] p { color:var(--muted); font-size:.86rem; line-height:1.48 }
+.stApp [data-testid=stWidgetLabel] p { font-weight:500; font-size:.86rem }
+.stApp [data-testid=stDownloadButton] button { font-weight:580 }
+.stApp [data-testid=stDownloadButton] { margin-left:auto }
+.stApp .stElementContainer:has(> .stDownloadButton) { margin-left:auto }
+.stApp [data-testid=stDownloadButton] button p { font-size:.88rem }
+.ql-heading h1 { padding:0; margin:0; font-size:2.05rem; line-height:1.17; letter-spacing:-.045em }
+.ql-heading p { color:var(--muted); font-size:.94rem; margin:.3rem 0 0; line-height:1.45 }
+.st-key-ql_top { padding: .25rem 0 .35rem }
+.st-key-ql_top .stColumn:last-child .stVerticalBlock { align-items:flex-end }
+.st-key-ql_top .stHorizontalBlock { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center }
+.st-key-ql_top .stHorizontalBlock > .stColumn { width:100%; min-width:0 }
+/* Sidebar and custom vector navigation icons. */
+.stSidebar { border-right:1px solid var(--edge) }
+.stSidebar [data-testid=stSidebarHeader] { position:absolute; top:1rem; right:.4rem; padding:0; z-index:5; height:3rem }
+.stSidebar [data-testid=stSidebarUserContent] { padding:1.7rem 0 2.3rem }
+.ql-brand { display:flex; align-items:center; gap:10px; padding-left:.2rem; margin-bottom:1rem }
+.ql-brand .ql-mark { width:34px; height:34px }
+.ql-brand span { font-size:1.53rem; font-weight:710; letter-spacing:-1.1px; line-height:1 }
+.ql-brand b { color:var(--accent); font-weight:710 }
+.ql-label { font-size:.7rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.15em; padding-left:.15rem }
+.stSidebar .stElementContainer:has(.st-key-workspace) { width:100% }
+.st-key-workspace, .st-key-workspace .stButtonGroup { width:100% !important }
+.st-key-workspace { padding-bottom:1.25rem; margin-bottom:.5rem; border-bottom:1px solid var(--edge) }
+.st-key-workspace [role=radiogroup] {
+  width:100%; display:flex; flex-direction:column; gap:.32rem; border:0; box-shadow:none;
+}
+.st-key-workspace [role=radiogroup] button {
+  justify-content:flex-start; width:100%; flex:0 0 auto; min-height:42px; padding:0 .9rem; box-shadow:none;
+  background:transparent; color:var(--muted); margin:0; border:1px solid transparent;
+  border-radius:9px; gap:.75rem; outline-offset:-2px;
+}
+.st-key-workspace button p { font-size:.96rem; font-weight:550; line-height:1.3 }
+.st-key-workspace [role=radiogroup] button:hover { background:var(--surface); color:inherit }
+.st-key-workspace [role=radiogroup] button[aria-checked=true] { color:var(--accent); background:var(--selected); border-color:color-mix(in srgb,var(--accent) 18%,transparent) }
+.st-key-workspace [role=radiogroup] button:focus-visible { outline:2px solid var(--accent) }
+.st-key-workspace [role=radiogroup] button::before { content:""; width:19px; height:19px; flex-shrink:0; background:currentColor; mask:var(--glyph) no-repeat center / contain }
+.st-key-workspace button:nth-child(1) { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M7 14h10'/%3E%3C/svg%3E") }
+.st-key-workspace button:nth-child(2) { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5 7v3m0 8v3m7-18v3m0 8v3m7-11v3m0 8v3M3 10h4v8H3zm7-4h4v8h-4zm7 3h4v8h-4z'/%3E%3C/svg%3E") }
+.st-key-workspace button:nth-child(3) { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round'%3E%3Cpath d='M2 4h20l-8 9v6l-4 2v-8z'/%3E%3C/svg%3E") }
+.st-key-workspace button:nth-child(4) { --glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 3h8v10H3zm12 0h6v5h-6zm0 9h6v9h-6zM3 17h8v4H3z'/%3E%3C/svg%3E") }
+.ql-note { border:1px solid var(--edge); border-radius:12px; padding:1rem; margin:.6rem 0 0; background:var(--surface) }
+.ql-note b { display:flex; align-items:center; gap:.5rem; font-size:.9rem; font-weight:600 }
+.ql-note b::before { content:""; width:.45rem; height:.45rem; border-radius:50%; background:var(--accent) }
+.ql-note p { margin:.35rem 0 0; font-size:.87rem; line-height:1.55; color:var(--muted) }
+.stSidebar [data-testid=stButton] button { width:100% }
+.stSidebar [data-testid=stElementContainer]:has(> .stButton) { width:100% }
+.stSidebar .stText { overflow-wrap:anywhere; font-size:.8rem; color:var(--muted) }
+/* Preserve native inputs and focus when dressing source toggles and study tabs. */
+:is(.st-key-ql_top,.st-key-ql_tabs,.st-key-screen_logic) [data-testid=stRadioOption] > div > div:first-child:not([data-testid]) { display:none }
+:is(.st-key-ql_top,.st-key-ql_tabs,.st-key-screen_logic) [data-testid=stRadioOption] { margin:0; color:var(--muted); white-space:nowrap }
+:is(.st-key-ql_top,.st-key-ql_tabs,.st-key-screen_logic) [data-testid=stRadioOption]:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:-2px }
+:is(.st-key-ql_top,.st-key-screen_logic) [role=radiogroup] { gap:3px; flex-wrap:nowrap; background:var(--surface); border:1px solid var(--edge); border-radius:11px; padding:4px; min-height:0 }
+:is(.st-key-ql_top,.st-key-screen_logic) [data-testid=stRadioOption] { padding:.4rem .85rem; border-radius:7px; line-height:1; min-height:32px }
+:is(.st-key-ql_top,.st-key-screen_logic) [data-testid=stRadioOption]:has(input:checked) { background:var(--selected); color:var(--accent) }
+:is(.st-key-ql_top,.st-key-screen_logic) [data-testid=stRadioOption] p { font-size:.88rem; font-weight:590 }
+.st-key-ql_top [data-testid=stRadioOption]:has(input:checked)::before { content:""; background:var(--accent); height:7px; width:7px; border-radius:50%; margin-right:.4rem }
+.st-key-ql_tabs [role=radiogroup] { gap:clamp(.85rem,2.2vw,2.6rem); flex-wrap:wrap; row-gap:0; width:100%; padding:0; min-height:0 }
+.st-key-ql_tabs [data-testid=stRadioOption] { padding:.5rem 0 .85rem; border-bottom:2px solid transparent }
+.st-key-ql_tabs [data-testid=stRadioOption] p { font-size:.92rem; font-weight:545 }
+.st-key-ql_tabs { border-bottom:1px solid var(--edge) }
+.st-key-ql_tabs [data-testid=stRadioOption]:has(input:checked) { border-color:var(--accent); color:var(--accent) }
+.st-key-ql_tabs [data-testid=stRadioOption]:hover { color:inherit }
+/* Data blocks */
+.stMain .stHorizontalBlock:has(> .stColumn .stMetric) { align-items:stretch; gap:.88rem }
+.stMain .stColumn:has(.stMetric) {
+  background:var(--surface); padding:.9rem 1rem;
+  border:1px solid var(--edge); border-radius:var(--ql-radius); min-width:0;
+}
+.stMain .stColumn:has(.stMetric) > .stVerticalBlock { gap:.45rem; position:relative }
+.stMain [data-testid=stMetricLabel] p { font-weight:530; font-size:.91rem; color:var(--muted) }
+.stMain [data-testid=stMetricValue] { font-weight:625; font-variant-numeric:tabular-nums; line-height:1.3; letter-spacing:-.03em }
+.stMain .stColumn:has(.ql-spark) .stElementContainer:has(.ql-spark) { position:absolute; bottom:2px; right:0; width:36%; max-width:100px }
+.ql-spark { display:block; width:100%; height:auto }
+.stMain .stElementContainer:has(> [data-testid=stFullScreenFrame] > .stPlotlyChart), .st-key-ql_rules {
+  background:var(--surface); padding:1rem 1.15rem; border:1px solid var(--edge); border-radius:var(--ql-radius)
+}
+.st-key-ql_rules { gap:.6rem }
+.stMain .stHorizontalBlock:has(> .stColumn h3) .stVerticalBlock { gap:.38rem }
+.st-key-ql_window .stHorizontalBlock { display:grid; grid-template-columns: 1fr auto auto; align-items:center }
+.st-key-ql_window .stColumn { width:100%; min-width:0 }
+.st-key-ql_window [role=radiogroup] button {min-height:36px}
+.stMain [data-testid=stExpander] details { border-radius:12px }
+@container mainarea (max-width:940px) {
+  .stMain .stColumn:has(.stMetric) { padding:.7rem }
+  .stMain .stColumn:has(.ql-spark) .stElementContainer:has(.ql-spark) { position:relative; width:100%; max-width:80px }
+}
+@container mainarea (max-width:740px) {
+  .st-key-ql_window .stHorizontalBlock { grid-template-columns:1fr auto }
+  .st-key-ql_window .stColumn:nth-child(2) { grid-row:2; grid-column:span 2 }
+  .st-key-chart_window [role=radiogroup] button { min-height:39px }
+  .stMain .stHorizontalBlock:has(> .stColumn h3):has(.stNumberInput) { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .stMain .stHorizontalBlock:has(> .stColumn h3):has(.stNumberInput) > .stColumn:first-child { grid-column:1/-1 }
+  .stMain .stHorizontalBlock:has(.stMetric) { gap:.6rem }
+  .st-key-ql_tabs [role=radiogroup] { column-gap:1.15rem }
+  .st-key-ql_tabs [data-testid=stRadioOption] { padding:.4rem 0 }
+  .st-key-ql_tabs [data-testid=stRadioOption] p { font-size:.84rem }
+  .stMain .stHorizontalBlock > .stColumn { width:100%; min-width:0 }
+}
+@container mainarea (max-width:560px) {
+  .st-key-ql_top .stHorizontalBlock { grid-template-columns:1fr; gap:.7rem }
+  .st-key-ql_top .stColumn:last-child .stVerticalBlock { align-items:flex-start }
+  .stMainBlockContainer > .stVerticalBlock { gap:1rem }
+  .ql-heading h1 { font-size:1.7rem }
+  .st-key-ql_rules .stHorizontalBlock {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem }
+  .stMain .stElementContainer:has(> [data-testid=stFullScreenFrame] > .stPlotlyChart), .st-key-ql_rules { padding:.6rem }
+  .stMain .stHorizontalBlock:has(.stMetric) > .stColumn:last-child:nth-child(odd) { grid-column:1/-1 }
+  .stMain .stHorizontalBlock:has(.stDownloadButton):not(:has(.st-key-chart_window)) { display:grid; grid-template-columns: minmax(0,1fr) auto; align-items:center; gap:.65rem }
+  .stMain .stHorizontalBlock:has(.stDownloadButton) h3 { font-size:1.1rem }
+  .st-key-chart_window [role=radiogroup] { width:100%; flex-wrap:nowrap }
+  .st-key-chart_window [role=radiogroup] button { padding-inline:.47rem; min-width:0; flex:1 1 auto }
+  .st-key-chart_window [role=radiogroup] button p { font-size:.8rem }
+  .stMain .stHorizontalBlock:has(> .stColumn .stMetric) > .stColumn:last-child:nth-child(odd) [data-testid=stMetricValue] { font-size:1.25rem }
+  .stMain [data-testid=stMetricLabel] p { white-space:normal }
+  .stApp [data-testid=stExpandSidebarButton] { min-height:38px }
+  .stMain .stElementContainer:has(> .stDownloadButton) { margin-left:0 }
+}
+.stSidebar [data-testid=stSidebarUserContent] > div { padding:0 }
+.st-key-workspace button > div { justify-content:flex-start; flex-grow:1 }
+.st-key-workspace [role=radiogroup] { max-width:none }
+.stApp .stHeading [data-testid=stMarkdownContainer] { margin-bottom:0 }
+.stApp .stMarkdown [data-testid=stCaptionContainer] { color:var(--muted); opacity:1 }
+.st-key-ql_top [data-testid=stRadioOption] { display:flex; align-items:center }
+.st-key-ql_top [data-testid=stRadioOption]::before { display:block }
+.st-key-ql_top [data-testid=stRadioOption] > div { width:auto }
+.stApp [data-testid=stExpandSidebarButton]::after { content:"QuantLens"; font-size:1.07rem; font-weight:680; letter-spacing:-.03em; margin-left:.5rem }
+.stApp [data-testid=stExpandSidebarButton] { width:auto; padding:0 .4rem }
+.stApp [data-testid=stMultiSelect] :is([data-baseweb=tag],[data-tag]) { background-color:var(--selected); color:var(--accent); font-weight:600 }
+.stApp [data-testid=stMultiSelect] :is([data-baseweb=tag],[data-tag]) svg { color:var(--accent); fill:none }
+.stMain .stColumn:has(.stMetric) { container: stat / inline-size }
+.stMain [data-testid=stMetricValue] { font-size:clamp(1.24rem,12.6cqw,1.85rem); overflow-wrap:anywhere }
+.stMain [data-testid=stMetricValue] > div { white-space:normal; text-overflow:clip }
+.stMain .stHorizontalBlock:has(> .stColumn .stMetric) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.stMain .stHorizontalBlock:has(> .stColumn .stMetric) > .stColumn { width:100%; min-width:0 }
+.ql-foot, .ql-fraction { font-size:.82rem; line-height:1.5; color:var(--muted); font-variant-numeric:tabular-nums }
+.ql-fraction { display:flex; width:100%; align-items:center; gap:.85rem }
+.ql-track { height:5px; background:var(--edge); border-radius:4px; overflow:hidden; flex:1 }
+.ql-track > div { height:100%; background:#7E96BD; border-radius:4px }
+.ql-up .ql-track > div { background:#42DAB0 }
+.ql-down .ql-track > div { background:#F46B81 }
+.ql-missing .ql-track > div { background:#E6AC5C }
+.stMain .stColumn:has(.ql-up) [data-testid=stMetricValue] { color:var(--accent) }
+.stMain .stColumn:has(.ql-down) [data-testid=stMetricValue] { color:var(--negative, #F9788F) }
+@container mainarea (min-width:941px) {
+  .stMain .stHorizontalBlock:has(.stMetric):has(> .stColumn:nth-child(5)) { grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .stMain .stHorizontalBlock:has(.stMetric):has(> .stColumn:nth-child(6)) { grid-template-columns:repeat(6,minmax(0,1fr)) }
+}
+@container mainarea (min-width:741px) and (max-width:940px) {
+  .stMain .stHorizontalBlock:has(.stMetric):has(> .stColumn:nth-child(5)) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@container mainarea (max-width:740px) {
+  .stMain .stHorizontalBlock:has(> .stColumn .stMetric) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .st-key-ql_rules [data-testid=stLayoutWrapper] + [data-testid=stLayoutWrapper] { border-top:1px solid var(--edge); padding-top:.7rem }
+}
+@container stat (max-width:195px) {
+  .stMain [data-testid=stMetricLabel] p { font-size:.82rem }
+}
+
+@container mainarea (max-width:365px) {
+  .st-key-chart_window [role=radiogroup] button { padding-inline:.35rem; min-height:38px }
+  .stMain [data-testid=stDownloadButton] button {padding-inline:.45rem}
+}
+.stMain .stButton button[kind=primary], .stSidebar .stButton button[kind=primary] { color:#071D1B }
+.st-key-ql_rules code { font-size:.85rem; color:var(--accent) }
+.st-key-ql_window [data-testid=stButtonGroup] [aria-checked=true] { font-weight:600 }
+.stApp .stSidebar .stMultiSelect :is([data-baseweb=tag],[data-tag]) :is(span,button) {color:var(--accent)}
+.stApp .stSidebar .stMultiSelect :is([data-baseweb=tag],[data-tag]) {background-color:var(--selected);border:1px solid var(--edge)}
+.stMain .stColumn:has(.ql-spark) [data-testid=stMetricValue] > div { max-width:64% }
+@container mainarea (max-width:940px) {
+  .stMain .stColumn:has(.ql-spark) [data-testid=stMetricValue] > div { max-width:100% }
+}
+
+/* Empty workspaces deliberately contain no sample market observations. */
+.ql-empty {
+  background:var(--surface); padding:3.8rem 1.5rem; border-radius:var(--ql-radius);
+  border:1px dashed var(--edge); text-align:center
+}
+.ql-empty .ql-mark { width:44px; height:44px }
+.ql-empty h2 { font-size:1.35rem; padding:1.2rem 0 .45rem; letter-spacing:-.025em }
+.ql-empty p { margin:0 auto; max-width:470px; font-size:.95rem; color:var(--muted) }
+.stSidebar [data-testid=stSidebarUserContent] .stVerticalBlock {gap:.82rem}
+/* Only the empty root of the Plotly treemap has this default grey fill. */
+.stMain .treemaplayer path.surface[style*="fill: rgb(68, 68, 68)"] { fill:#192637 !important }

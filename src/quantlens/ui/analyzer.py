@@ -24,6 +24,7 @@ from quantlens.data.demo import SCENARIOS
 from quantlens.indicators.engine import IndicatorSettings
 from quantlens.ui.market_data import request_history
 from quantlens.ui.stock_picker import load_stocks, stock_picker
+from quantlens.ui.workspace import detail, empty_view, plot
 from quantlens.visualization.analyzer import analyzer_chart
 
 SAVED = "analyzer_nse"
@@ -53,6 +54,7 @@ def _source(root, config, offline):
         min_value=earliest,
         max_value=yesterday,
         key="analyzer_end",
+        format="DD/MM/YYYY",
         help="Use an earlier date to study a past market period.",
     )
     if end is None:
@@ -113,6 +115,7 @@ def _dates(prices, title, control):
             [*RANGES, "Custom"],
             default="6M",
             key="chart_window",
+            width="stretch",
             label_visibility="collapsed",
         )
         or "6M"
@@ -141,22 +144,14 @@ def _metrics(history, window):
     high.metric("Period high", f"₹{window['high'].max():,.2f}")
     low.metric("Period low", f"₹{window['low'].min():,.2f}")
     volume.metric("Last volume", f"{window['volume'].iloc[-1]:,}")
+    detail(move, f"From ₹{first:,.2f}")
+    detail(high, window["high"].idxmax().strftime("%d %b %Y"))
+    detail(low, window["low"].idxmin().strftime("%d %b %Y"))
+    detail(volume, window.index[-1].strftime("%d %b %Y"))
 
 
 def show_analyzer(root: Path, config: dict[str, str | None], *, offline: bool) -> None:
-    st.html(
-        "<style>.stMainBlockContainer {padding-top: 3.5rem;}"
-        "@media (min-width: 900px) { .stMainBlockContainer {"
-        "padding-left: 2.5rem; padding-right: 2.5rem;}}"
-        "div[data-testid='stMetricValue'] {font-size: clamp(1rem, 2vw, 1.75rem);}"
-        "@media (max-width: 700px) {"
-        ".st-key-daily_metrics [data-testid='stHorizontalBlock'] {display:grid;"
-        "grid-template-columns: repeat(2,minmax(0,1fr)); gap:.6rem;}"
-        ".st-key-daily_metrics [data-testid='stColumn'] {width:100%;min-width:0;}}"
-        "</style>"
-    )
     with st.sidebar:
-        st.subheader("Stock Analyzer")
         loaded = _source(root, config, offline)
         overlays = st.multiselect(
             "Price overlays", OVERLAYS, default=["SMA", "EMA"], key="price_overlays"
@@ -167,10 +162,15 @@ def show_analyzer(root: Path, config: dict[str, str | None], *, offline: bool) -
         st.caption("Green candles close at or above the open. Volume uses the same colors.")
 
     if loaded is None:
-        st.info("Choose an NSE stock in the sidebar and load its daily prices.")
+        empty_view(
+            "Start a daily chart",
+            "Choose an NSE stock and a date in the sidebar, then select Load daily prices. "
+            "Use the chart controls to zoom or change the period.",
+        )
         return
     title, prices, source = loaded
-    heading, control, download = st.columns([3, 5, 2], vertical_alignment="center")
+    with st.container(key="ql_window"):
+        heading, control, download = st.columns([3, 5, 2], vertical_alignment="center")
     heading.subheader(f"{title} · Daily")
     period, custom = _dates(prices, title, control)
     try:
@@ -191,15 +191,7 @@ def show_analyzer(root: Path, config: dict[str, str | None], *, offline: bool) -
     st.caption(f"{first:%d %b %Y} – {last:%d %b %Y}  ·  {len(window):,} sessions  ·  {source}")
     with st.container(key="daily_metrics"):
         _metrics(history, window)
-    st.plotly_chart(
-        analyzer_chart(window, settings, overlays, panels, volume=volume),
-        config={
-            "displayModeBar": True,
-            "displaylogo": False,
-            "scrollZoom": False,
-            "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"],
-        },
-    )
+    plot(analyzer_chart(window, settings, overlays, panels, volume=volume), tools=True)
     st.caption("Drag to zoom and double-click to reset. Metrics and CSV follow the date selection.")
     readings = study_readings(window, overlays, panels, settings)
     if not readings.empty:

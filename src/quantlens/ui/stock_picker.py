@@ -21,5 +21,5 @@ def stock_picker() -> Stock:
         format_func=lambda ticker: f"{ticker} — {stocks[ticker].name}",
         help="Click the field and type a ticker or part of the company name.",
     )
-    st.caption(f"{len(stocks):,} stocks available  ·  {stocks[symbol].instrument_key}")
+    st.text(f"{len(stocks):,} stocks available · {stocks[symbol].instrument_key}")
     return stocks[symbol]

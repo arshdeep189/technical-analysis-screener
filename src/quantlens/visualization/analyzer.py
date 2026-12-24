@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from quantlens.indicators.engine import IndicatorSettings
+from quantlens.visualization.moving_averages import EMA_LINE, SMA_LINE
 
 UP, DOWN = "#0DA78E", "#E45870"
 BLUE, GOLD, VIOLET = "#488EF7", "#DD9622", "#9772EB"
@@ -132,10 +133,10 @@ def analyzer_chart(
         )
     if "SMA" in overlays:
         extent.append("sma")
-        line("Price", "sma", f"SMA {p.sma_period}", GOLD)
+        line("Price", "sma", f"SMA {p.sma_period}", **SMA_LINE)
     if "EMA" in overlays:
         extent.append("ema")
-        line("Price", "ema", f"EMA {p.ema_period}", BLUE)
+        line("Price", "ema", f"EMA {p.ema_period}", **EMA_LINE)
     low, high = window[extent].min().min(), window[extent].max().max()
     pad = max((high - low) * 0.075, abs(high) * 0.002, 0.01)
     fig.update_layout(yaxis_range=[low - pad, high + pad])

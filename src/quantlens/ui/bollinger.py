@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from quantlens.indicators.volatility import bollinger_details
+from quantlens.ui.workspace import plot
 from quantlens.visualization.bollinger import bollinger_chart
 
 BOLLINGER_DEMO = "Bollinger Bands walkthrough"
@@ -80,7 +81,7 @@ def show_bollinger(title: str, prices: pd.DataFrame, source: str, *, lesson: boo
             "BandWidth measures their separation relative to the SMA."
         )
     chart = bollinger_chart(table, period, lesson=lesson)
-    st.plotly_chart(chart, config={"displayModeBar": False})
+    plot(chart)
     with st.expander("How Bollinger Bands are calculated", expanded=example):
         st.write(
             f"For each full window of {period} closes, calculate the SMA and the population "
