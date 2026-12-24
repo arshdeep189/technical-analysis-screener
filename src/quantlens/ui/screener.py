@@ -223,7 +223,7 @@ def _builder(preset, count, saved):
     return rules
 
 
-def _results(batch, rules, mode, offline, saved):
+def _results(batch, rules, mode, offline, saved, uploaded=False):
     if batch.membership:
         st.caption(
             f"Nifty 50 · {batch.membership.source} · "
@@ -243,7 +243,7 @@ def _results(batch, rules, mode, offline, saved):
     unavailable = total - counts.get(MATCH, 0) - counts.get(MISS, 0)
     heading, export = st.columns([3, 1], vertical_alignment="center")
     heading.subheader(f"Results · {date.fromisoformat(last):%d %b %Y}")
-    source = "demo" if offline else "nse"
+    source = "upload" if uploaded else "demo" if offline else "nse"
     export_data = results
     if batch.membership:
         members = batch.membership.members
@@ -323,17 +323,22 @@ def _results(batch, rules, mode, offline, saved):
         "  ·  Comparisons use unrounded values."
     )
     st.dataframe(breakdown(frame, rules), hide_index=True)
-    if offline:
+    if offline and not uploaded:
         st.caption(
             "Try DIP with Trend and momentum. Compare CROSS and HOLD with Fresh EMA crossover."
         )
 
 
 def show_screener(
-    root: Path, config: dict[str, str | None], *, offline: bool, market: bool = False
+    root: Path,
+    config: dict[str, str | None],
+    *,
+    offline: bool,
+    market: bool = False,
+    uploaded: Batch | None = None,
 ) -> None:
     with st.sidebar:
-        batch = _universe(root, config, offline)
+        batch = uploaded if uploaded is not None else _universe(root, config, offline)
     if market:
         # Keep a separate copy while the builder widgets are absent across reruns.
         if "saved_builder" not in st.session_state:
@@ -344,7 +349,7 @@ def show_screener(
                 and key
                 not in {SAVED, "screen_symbols", "screen_universe", "screen_end", "screen_inspect"}
             }
-        show_market(root, config, batch, offline=offline)
+        show_market(root, config, batch, offline=offline, uploaded=uploaded is not None)
         return
     saved = st.session_state.pop("saved_builder", {})
     with st.sidebar:
@@ -376,4 +381,4 @@ def show_screener(
                 "Select stocks in the sidebar and click Load watchlist. Rule edits reuse prices.",
             )
         return
-    _results(batch, rules, mode, offline, saved)
+    _results(batch, rules, mode, offline, saved, uploaded=uploaded is not None)

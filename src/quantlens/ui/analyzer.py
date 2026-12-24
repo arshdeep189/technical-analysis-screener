@@ -150,9 +150,11 @@ def _metrics(history, window):
     detail(volume, window.index[-1].strftime("%d %b %Y"))
 
 
-def show_analyzer(root: Path, config: dict[str, str | None], *, offline: bool) -> None:
+def show_analyzer(
+    root: Path, config: dict[str, str | None], *, offline: bool, uploaded=None
+) -> None:
     with st.sidebar:
-        loaded = _source(root, config, offline)
+        loaded = uploaded if uploaded is not None else _source(root, config, offline)
         overlays = st.multiselect(
             "Price overlays", OVERLAYS, default=["SMA", "EMA"], key="price_overlays"
         )

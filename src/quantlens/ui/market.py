@@ -94,7 +94,9 @@ def _leaders(overview):
             )
 
 
-def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, *, offline: bool):
+def show_market(
+    root: Path, config: dict[str, str | None], batch: Batch | None, *, offline: bool, uploaded=False
+):
     if batch is None:
         empty_view(
             "See how many stocks moved together",
@@ -109,11 +111,13 @@ def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, 
     if not batch.tables:
         st.warning("No prices loaded. Review the unavailable stocks and retry.")
         return
-    overview = market_overview(batch, demo=offline)
+    overview = market_overview(batch, demo=offline and not uploaded)
     session = overview.session
     moves = overview.moves
     stats = overview.breadth()
-    if offline:
+    if uploaded:
+        name, source = "CSV", "Uploaded daily prices"
+    elif offline:
         name = "Demo"
         source = "Synthetic stocks and industry groups"
     elif batch.membership:
@@ -163,7 +167,7 @@ def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, 
         )
         _leaders(overview)
     _indicators(overview)
-    if batch.membership or offline:
+    if batch.membership or (offline and not uploaded):
         st.subheader("Industry breadth")
         st.caption("Each mean uses the eligible stocks in that industry, weighted equally.")
         industries = overview.industries()
@@ -185,12 +189,12 @@ def show_market(root: Path, config: dict[str, str | None], batch: Batch | None, 
             "A dash or empty reading means unavailable. SMA and RSI need different "
             "amounts of history. The export includes every selected stock."
         )
-    if offline:
+    if offline and not uploaded:
         with st.sidebar:
             note(
                 "Equal weighting",
                 "Each tile represents one stock. Select an industry to inspect its members.",
             )
-    if not offline and not moves.empty:
+    if not offline and not uploaded and not moves.empty:
         with st.sidebar:
             _benchmark(root, config, overview)

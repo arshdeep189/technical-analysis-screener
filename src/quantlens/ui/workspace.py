@@ -57,7 +57,7 @@ def _remember_workspace():
         st.session_state.last_workspace = selected
 
 
-def navigation(demo: bool) -> tuple[str, bool]:
+def navigation(demo: bool, *, demo_only: bool = False) -> tuple[str, bool]:
     base = st.get_option("theme.base")
     if "ql_theme" not in st.session_state:
         st.session_state.ql_theme = base or st.context.theme.type
@@ -96,6 +96,12 @@ def navigation(demo: bool) -> tuple[str, bool]:
     with st.container(key="ql_top"):
         left, right = st.columns([3, 1.5], vertical_alignment="center")
         left.html(f'<div class="ql-heading"><h1>{page}</h1><p>{WORKSPACES[page]}</p></div>')
+        if demo_only:
+            choice = right.radio(
+                "Price source", ["Synthetic prices", "Upload CSV"], horizontal=True,
+                label_visibility="collapsed", key="public_source",
+            )
+            return page, choice == "Synthetic prices"
         source = right.radio(
             "Data source",
             ["Offline demo", "NSE stocks"],
