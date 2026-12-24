@@ -18,8 +18,11 @@ from quantlens.screening.rules import (
     Rule,
     alternatives,
     breakdown,
+    comparable_rows,
+    large_moves,
     matches_csv,
     screen,
+    session_pair,
 )
 from quantlens.screening.universe import Batch, demo_batch, load_watchlist
 from quantlens.ui import nifty50, stock_picker
@@ -95,10 +98,10 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
             st.session_state.pop(SAVED, None)
             saved = None
 
-    st.caption("Uses the Analyzer’s 24-hour cache. Each uncached stock needs one price request.")
+    st.caption("Uses the Analyzer’s 24-hour cache. Temporary failures may retry once.")
     action = "Load Nifty 50" if membership else "Load watchlist"
     if membership:
-        st.caption(f"Up to {len(stocks)} historical price requests on first load.")
+        st.caption(f"Loads up to {len(stocks)} price histories sequentially.")
     if st.button(action, type="primary", disabled=not stocks or not end):
         st.session_state.pop(SAVED, None)
         bar = st.progress(0.0)
@@ -108,6 +111,7 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
                 end,
                 db_path=root / (config.get("DATABASE_PATH") or "data/quantlens.db"),
                 access_token=config.get("UPSTOX_ACCESS_TOKEN") or "",
+                previous=saved[1] if saved else None,
                 progress=lambda i, total: bar.progress(i / total, text=f"Processed {i} of {total}"),
             )
         finally:
@@ -119,6 +123,15 @@ def _universe(root: Path, config: dict[str, str | None], offline: bool) -> Batch
     if saved:
         batch = saved[1]
         st.caption(f"{batch.cached} from SQLite · {len(batch.tables) - batch.cached} from Upstox")
+        if batch.reused:
+            st.caption(f"Indicator calculations reused · {batch.reused}")
+        flagged = large_moves(batch.tables)
+        if flagged:
+            st.warning(
+                "Daily move of 25% or more in absolute terms. Check the source and any "
+                "corporate actions. Prices are shown as supplied."
+            )
+            st.text(", ".join(flagged))
         if batch.oldest_fetch is not None:
             oldest = datetime.fromtimestamp(batch.oldest_fetch, IST)
             st.caption(f"Oldest fetch · {oldest:%d %b %Y, %H:%M} IST")
@@ -285,7 +298,8 @@ def _results(batch, rules, mode, offline, saved):
     chosen = picker.selectbox(
         "Inspect stock", candidates, key="screen_inspect", label_visibility="collapsed"
     )
-    frame = batch.tables[chosen]
+    _, prior_date = session_pair(batch.tables)
+    frame = comparable_rows(batch.tables[chosen], prior_date)
     previous = frame.index[-2].strftime("%d %b %Y") if len(frame) > 1 else "unavailable"
     st.caption(
         f"{chosen}  ·  Previous {previous}  ·  Current {frame.index[-1]:%d %b %Y}"

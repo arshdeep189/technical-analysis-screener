@@ -5,6 +5,7 @@ from math import isfinite
 
 import pandas as pd
 
+from quantlens.screening.rules import session_pair
 from quantlens.screening.universe import Batch
 
 # These labels exist only to let the offline examples exercise industry grouping.
@@ -91,9 +92,7 @@ def market_overview(batch: Batch, *, demo: bool = False) -> Overview:
     tables = {s: frame for s, frame in batch.tables.items() if not frame.empty}
     if not tables:
         raise ValueError("No price history available for this selection.")
-    dates = sorted({day for frame in tables.values() for day in frame.index[-2:]})
-    session = dates[-1]
-    previous = dates[-2] if len(dates) > 1 else None
+    session, previous = session_pair(tables)
     groups = DEMO_GROUPS if demo else {}
     if batch.membership:
         groups = {member.symbol: member.industry for member in batch.membership.members}

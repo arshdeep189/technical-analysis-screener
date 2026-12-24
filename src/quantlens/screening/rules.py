@@ -192,6 +192,34 @@ def breakdown(frame: pd.DataFrame, rules: Sequence[Rule]) -> pd.DataFrame:
     )
 
 
+def session_pair(snapshots: Mapping[str, pd.DataFrame]) -> tuple[pd.Timestamp, pd.Timestamp | None]:
+    """Use the same two observed dates for both the market and the rule builder."""
+    dates = sorted({day for frame in snapshots.values() for day in frame.index[-2:]})
+    return dates[-1], dates[-2] if len(dates) > 1 else None
+
+
+def large_moves(snapshots: Mapping[str, pd.DataFrame]) -> list[str]:
+    """Flag absolute moves of at least 25% for review without guessing their cause."""
+    if not snapshots:
+        return []
+    latest, previous = session_pair(snapshots)
+    return sorted(
+        symbol
+        for symbol, frame in snapshots.items()
+        if len(frame) >= 2
+        and frame.index[-1] == latest
+        and frame.index[-2] == previous
+        and abs(frame["change_pct"].iat[-1]) >= 25
+    )
+
+
+def comparable_rows(frame: pd.DataFrame, previous: pd.Timestamp | None) -> pd.DataFrame:
+    """Keep current levels but withhold a move or crossover across a missing session."""
+    if len(frame) >= 2 and frame.index[-2] == previous:
+        return frame
+    return frame.tail(1).assign(change_pct=float("nan"))
+
+
 def screen(
     snapshots: Mapping[str, pd.DataFrame], rules: Sequence[Rule], mode: str = "AND"
 ) -> pd.DataFrame:
@@ -200,7 +228,7 @@ def screen(
         raise ValueError("Provide at least one session for each loaded stock.")
     if not rules or mode not in ("AND", "OR"):
         raise ValueError("Choose AND or OR and at least one rule.")
-    latest = max(table.index[-1] for table in snapshots.values())
+    latest, previous = session_pair(snapshots)
     keys = ["close", "change_pct"]
     for rule in rules:
         keys.append(rule.left)
@@ -212,6 +240,7 @@ def screen(
         last = table.index[-1]
         status = "Stale"
         if last == latest:
+            table = comparable_rows(table, previous)
             status = combine([evaluate(table, rule) for rule in rules], mode)
         records.append(
             {

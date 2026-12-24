@@ -25,7 +25,7 @@ def _benchmark(root, config, overview: Overview):
         st.session_state.pop("market_index", None)
         saved = None
     if saved is None:
-        st.caption("Optional benchmark · One index request when uncached.")
+        st.caption("Optional benchmark · Loads index prices when uncached.")
         if not st.button("Compare Nifty 50", key="compare_nifty"):
             return
         try:

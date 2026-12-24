@@ -49,7 +49,7 @@ The breakout rule compares the latest close with the maximum high over the prece
 ## Scan real stocks
 
 1. Select **NSE stocks**, search by symbol or company, and choose the end date under **History through**. The default selection includes LT, TCS and INFY when available. Only past dates in India are selectable.
-2. Click **Load watchlist**. Every exact range still valid in the 24-hour SQLite cache is reused. Each remaining symbol needs one sequential historical price request, using the same six-year request window as Stock Analyzer where available. Searching the directory uses its separate public download.
+2. Click **Load watchlist**. Every exact range still valid in the 24-hour SQLite cache is reused. The app loads the remaining histories sequentially using the same six-year window as Stock Analyzer where available. A temporary failure may trigger [one retry](quality.md). Searching the directory uses its separate public download.
 3. Change a rule or choose another preset. This uses the loaded snapshots. Changing the tickers or end date clears the displayed results until you load the new selection. A batch expires with its oldest cached price history.
 4. Click a column header to sort. **Matches only** narrows the table. **Export matches** includes only passing symbols, their session dates, values and active rule expression. Use **Rule breakdown** to check previous and current comparisons for any eligible row.
 5. Confirm the date shown above the results. It is the newest session actually returned in this watchlist. If every symbol ends early, this date can precede the requested date. No separate exchange calendar is consulted.
@@ -59,6 +59,7 @@ The breakout rule compares the latest close with the maximum high over the prece
 - With AND, any failed rule settles the result. Otherwise all must pass.
 - With OR, any passing rule settles the result. Otherwise all must fail for a definite rejection.
 - **Incomplete** means missing information still prevents a decision. NEW has ten sessions, so its long averages are missing. A price-only rule can still work.
+- **Missing prior session** leaves Change % and crossovers unavailable. The current close can still satisfy a level rule. The Screener and Market use the same pair of observed dates.
 - **Stale** means a symbol's last candle predates the latest available session in this batch. Its values are shown with their actual date and excluded from matches.
 - **Loading details** identifies failed requests. Other stocks remain usable. An access denial or rate-limit response stops further price requests in that run, while available cache entries remain accessible. Correct the issue and load again.
 - **Undetermined** counts incomplete, stale and failed symbols. No missing value is silently replaced with zero.

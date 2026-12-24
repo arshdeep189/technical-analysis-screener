@@ -20,7 +20,7 @@ python -m streamlit run app.py
 
 Choose **NSE stocks → Nifty 50** in either workspace. Load it once. Switching between the two views reuses the same session snapshot while it is valid. If restarting Streamlit clears that snapshot, use the same dates and load again to reuse eligible SQLite entries. The sidebar shows the source counts and oldest fetch time. Selecting a new universe or date requires a new load.
 
-**Compare Nifty 50** is an optional sidebar button. It asks for the index itself using the [Upstox daily history endpoint](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/). An uncached comparison makes one additional request. The index must have the same two session dates as the breadth calculation. If the request fails or dates differ, the rest of the dashboard remains available. The difference is reported in percentage points. For example, a watchlist mean of +0.60% and an index move of +0.20% give +0.40 percentage points.
+**Compare Nifty 50** is an optional sidebar button. It asks for the index itself using the [Upstox daily history endpoint](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/). An uncached comparison requests the index separately. A transient failure can trigger [one retry](quality.md). The index must have the same two session dates as the breadth calculation. If the request fails or dates differ, the rest of the dashboard remains available. The difference is reported in percentage points. For example, a watchlist mean of +0.60% and an index move of +0.20% give +0.40 percentage points.
 
 ## How to read the figures
 

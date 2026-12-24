@@ -63,14 +63,23 @@ def _read(db: sqlite3.Connection, key: str, start: str, end: str) -> History | N
     if not rows:
         return None
     fetched_at, expected_count = rows[0][:2]
-    if not 0 <= time() - fetched_at < TTL_SECONDS or len(rows) != expected_count:
+    if (
+        type(fetched_at) not in (int, float)
+        or not 0 <= time() - fetched_at < TTL_SECONDS
+        or len(rows) != expected_count
+    ):
         return None
 
     # Reuse the same OHLCV validation on disk and on the network.
     candles = [[f"{day}T00:00:00+05:30", *values, 0] for _, _, day, *values in rows]
     try:
-        return History(parse_daily_candles(candles), True, fetched_at)
-    except ValueError:
+        prices = parse_daily_candles(candles)
+        if any(
+            day.date().isoformat() != row[2] for day, row in zip(prices.index, rows, strict=True)
+        ):
+            return None
+        return History(prices, True, fetched_at)
+    except (ValueError, OverflowError):
         return None
 
 
@@ -113,7 +122,7 @@ def load_history(
     access_token: str = "",
     refresh: bool = False,
 ) -> History:
-    """Return an exact cached range or fetch it once. Only cache past sessions."""
+    """Return an exact cached range or fetch fresh prices. Only cache past sessions."""
     if type(from_date) is not date or type(to_date) is not date or from_date > to_date:
         raise ValueError("Use a valid start and end date in chronological order.")
     if to_date >= datetime.now(IST).date():

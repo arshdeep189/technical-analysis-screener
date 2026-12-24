@@ -2,6 +2,8 @@
 
 import re
 from datetime import date
+from threading import Lock
+from time import monotonic, sleep
 from urllib.parse import quote
 
 import pandas as pd
@@ -19,6 +21,51 @@ class UpstoxError(RuntimeError):
 
 class UpstoxBlocked(UpstoxError):
     """Authentication or rate limits prevent further requests in the current batch."""
+
+
+class UpstoxUnavailable(UpstoxError):
+    """Both attempts failed because the service or the connection was unavailable."""
+
+
+# Share the pacing clock across Streamlit sessions in this Python process.
+_GATE = Lock()
+_next_slot = 0.0
+MIN_INTERVAL = 0.2
+RETRY_DELAY = 0.5
+
+
+def _pace() -> None:
+    global _next_slot
+    with _GATE:
+        delay = _next_slot - monotonic()
+        if delay > 0:
+            sleep(delay)
+        _next_slot = monotonic() + MIN_INTERVAL
+
+
+def _request(url: str, headers: dict[str, str]) -> requests.Response:
+    """Retry an idempotent GET at most once. Never repeat an access denial or 429."""
+    for attempt in range(2):
+        if attempt:
+            sleep(RETRY_DELAY)
+        _pace()
+        try:
+            response = requests.get(url, headers=headers, timeout=(5, 20), allow_redirects=False)
+        except requests.exceptions.SSLError:
+            raise UpstoxBlocked("Secure connection to Upstox failed. Check TLS settings.") from None
+        except requests.Timeout:
+            message = "Upstox timed out. Try again later."
+        except requests.ConnectionError:
+            message = "Could not reach Upstox. Check the connection and try again."
+        except requests.RequestException:
+            raise UpstoxError("Could not complete the Upstox request.") from None
+        else:
+            if response.status_code not in (502, 503, 504):
+                return response
+            if isinstance(response.headers.get("Retry-After"), str):
+                raise UpstoxBlocked("Upstox requested a pause. Try again later.")
+            message = f"Upstox unavailable (HTTP {response.status_code}). Try again later."
+    raise UpstoxUnavailable(message)
 
 
 def fetch_daily_candles(
@@ -40,12 +87,7 @@ def fetch_daily_candles(
     key = quote(instrument_key, safe="")
     url = f"{BASE_URL}/{key}/days/1/{to_date}/{from_date}"
     headers = {"Accept": "application/json", "Authorization": f"Bearer {access_token.strip()}"}
-    try:
-        response = requests.get(url, headers=headers, timeout=(5, 20), allow_redirects=False)
-    except requests.Timeout:
-        raise UpstoxError("Upstox timed out. Try again later.") from None
-    except requests.RequestException:
-        raise UpstoxError("Could not reach Upstox. Check the connection and try again.") from None
+    response = _request(url, headers)
 
     if response.status_code in (401, 403):
         raise UpstoxBlocked("Access denied. Check the Upstox token and API permissions.")

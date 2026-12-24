@@ -4,7 +4,7 @@
 
 1. Extract the update into the existing Phase 5.1 repository. Keep your local environment file, virtual environment and SQLite database. Run the checks below from the project root.
 2. Open **Screener → NSE stocks**. Set **Stock universe** to **Nifty 50**. The app fetches public lists at this point. Review the member count and any missing securities in **Member details**.
-3. Choose **History through** and click **Load Nifty 50** once. The latest supported end date is yesterday in India. Up to 50 historical price requests can occur on a cold cache. Each symbol uses the same date range as Stock Analyzer, and valid exact matches in the 24-hour SQLite cache are reused.
+3. Choose **History through** and click **Load Nifty 50** once. The latest supported end date is yesterday in India. A cold cache can require 50 separate price histories. A temporary failure may trigger [one retry](quality.md) per history. Each symbol uses the same date range as Stock Analyzer, and valid exact matches in the 24-hour SQLite cache are reused.
 4. Compare **Trend and momentum** under AND and OR without reloading prices. OR should find at least as many matches as AND on the same data. Select a stock under **Rule breakdown** and check the two sessions used to evaluate each rule.
 5. Click **Export matches** to download the passing rows, including industry, ISIN, source of the membership list, retrieval time when known and the active rules. To check cache reuse, load the same list and dates again. If all 50 were successfully retrieved and still cached, the sidebar should show 50 from SQLite.
 
