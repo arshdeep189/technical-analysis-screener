@@ -5,6 +5,7 @@ from math import isfinite
 
 import pandas as pd
 
+from quantlens.screening.comparison import change_pct, compare
 from quantlens.screening.rules import session_pair
 from quantlens.screening.universe import Batch
 
@@ -56,10 +57,11 @@ class Overview:
         result = {}
         for label, key in ((SMA50, "SMA 50"), (SMA200, "SMA 200")):
             valid = data[["Close", key]].dropna()
-            result[label] = int((valid["Close"] > valid[key]).sum()), len(valid)
+            above = sum(compare(a, b) > 0 for a, b in valid.itertuples(index=False, name=None))
+            result[label] = above, len(valid)
         rsi = data["RSI 14"].dropna()
-        result[HIGH_RSI] = int((rsi > 70).sum()), len(rsi)
-        result[LOW_RSI] = int((rsi < 30).sum()), len(rsi)
+        result[HIGH_RSI] = sum(compare(v, 70) > 0 for v in rsi), len(rsi)
+        result[LOW_RSI] = sum(compare(v, 30) < 0 for v in rsi), len(rsi)
         return result
 
     def industries(self) -> pd.DataFrame:
@@ -141,7 +143,7 @@ def market_overview(batch: Batch, *, demo: bool = False) -> Overview:
         if not prior > 0:
             row["Status"] = "Missing prior close"
             continue
-        row["Change %"] = 100 * (close / prior - 1)
+        row["Change %"] = change_pct(close, prior)
         row["Status"] = "Included"
     return Overview(session, previous, pd.DataFrame(rows))
 
@@ -153,7 +155,7 @@ def index_change(prices: pd.DataFrame, overview: Overview) -> tuple[float, float
     first, last = prices["close"].tolist()
     if not all(isfinite(x) and x > 0 for x in (first, last)):
         raise ValueError("Index closes must be positive and finite.")
-    return float(last), 100 * (last / first - 1)
+    return float(last), change_pct(last, first)
 
 
 def market_csv(overview: Overview, source: str) -> bytes:

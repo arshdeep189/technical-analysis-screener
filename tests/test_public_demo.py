@@ -32,6 +32,14 @@ def test_public_demo():
                 assert [m.value for m in app.metric][:4] == ["6", "2", "0", "+0.43%"]
             else:
                 assert app.get("plotly_chart")
+        # Exercise the actual widget API before installing development packages.
+        app.radio(key="public_source").set_value("Upload CSV").run()
+        assert not app.exception and not app.error
+        assert len(app.file_uploader) == 1
+        sample = (APP.parents[1] / "examples" / "two-stocks.csv").read_bytes()
+        app.file_uploader[0].set_value(("sample.csv", sample, "text/csv")).run()
+        assert not app.exception and not app.error
+        assert app.selectbox(key="csv_symbol").options == ["RISE", "FLAT"]
         env.assert_not_called()
         http.assert_not_called()
         db.assert_not_called()

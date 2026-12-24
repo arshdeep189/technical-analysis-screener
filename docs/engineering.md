@@ -22,7 +22,15 @@ Choose **Fresh EMA crossover** under **Starting rules**. The [screening engine](
 | CROSS | 100.0000 | 100.0000 | 100.9524 | 100.2000 | Yes | Yes |
 | HOLD | 100.9524 | 100.2000 | 102.0045 | 100.4400 | Yes | No |
 
-HOLD already satisfied the condition yesterday. Switching the operator to `>` admits both stocks. The table rounds for readability, while comparisons use full precision.
+HOLD already satisfied the condition yesterday. Switching the operator to `>` admits both stocks. The table rounds values for readability.
+
+## Numerical ties
+
+The [comparison function](../src/quantlens/screening/comparison.py) uses unrounded readings. Two finite values count as equal when their absolute difference is at most `max(1e-12, 1e-13 * max(abs(a), abs(b)))`. The absolute term handles noise near zero. The relative term scales with the readings. Volume and OBV comparisons use no tolerance.
+
+A tie passes `>=` and `<=` and fails `>` and `<`. A crossover can start on a tie but must end strictly on the other side. The rule breakdown, SMA and RSI breadth counts, and daily direction use the same convention. A tied daily close contributes a zero return. A constant starting window seeds each EMA with the repeated price so subtracting the two EMAs produces zero MACD on a flat history.
+
+The [regression suite](../tests/test_precision.py) covers 100 constant-price histories from ₹100.00 to ₹100.99, each with 260 sessions. The original code reported 48 above SMA 200. Version 1.1.0 reports zero above either SMA 50 or SMA 200 and 100 unchanged.
 
 A missing reading can leave a result incomplete. For example, an AND rule with one failure is already false, while an AND rule with one pass and one missing reading remains unresolved. For OR, a single pass is enough to decide the result.
 
@@ -34,12 +42,12 @@ The heatmap uses equal area per stock. The mean is an equal-weight average of el
 
 ## Validation
 
-The Phase 9.2 local run passed 485 tests. Statement coverage was 100% for indicators, screening and analytics, and 99.54% for data. These percentages describe executed lines in the four measured packages. The Streamlit UI and chart rendering are outside that coverage calculation.
+The v1.1.0 local runs passed 500 tests each with minimum and current direct runtime dependencies on Python 3.13.5. Statement coverage was 100% for indicators, screening and analytics, and 99.54% for data. These percentages describe executed lines in the four measured packages. The Streamlit UI and chart rendering are outside that coverage calculation.
 
 For independent checks, install TA-Lib in your development environment and run the reference suite.
 
 ```sh
-python -m pip install TA-Lib
+python -m pip install --only-binary=TA-Lib "TA-Lib>=0.6.5,<1"
 python scripts/validate_all.py
 ```
 
@@ -51,12 +59,12 @@ The [benchmark](../scripts/benchmark_scan.py) builds 50 synthetic histories of 1
 
 | Warm reload path | Median of three runs |
 | --- | ---: |
-| Read SQLite and recompute indicators | 2.471 s |
-| Read SQLite and reuse matching snapshots | 0.819 s |
+| Read SQLite and recompute indicators | 2.849 s |
+| Read SQLite and reuse matching snapshots | 0.830 s |
 
 The [watchlist loader](../src/quantlens/screening/universe.py) checks the instrument, requested end date and a fingerprint of the price history before reusing a snapshot from the prior scan. A corrected historical candle changes the fingerprint even when the last close is unchanged.
 
-This Python 3.13 run reused all 50 snapshots and produced identical snapshots, screen results and breadth with zero additional provider calls. The 3.02× ratio applies to this offline comparison. Network time, Streamlit rendering and hosted latency are outside the measurement. Run the following command to reproduce the experiment on your machine.
+This Python 3.13 run reused all 50 snapshots and produced identical snapshots, screen results and breadth with zero additional provider calls. The 3.43× ratio applies to this offline comparison. Network time, Streamlit rendering and hosted latency are outside the measurement. Run the following command to reproduce the experiment on your machine.
 
 ```sh
 python scripts/benchmark_scan.py --stocks 50 --repeats 3

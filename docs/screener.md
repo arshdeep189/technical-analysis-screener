@@ -44,7 +44,7 @@ Try **RSI 14 < 30 AND RVOL 20 >= 2**. In the demo this selects DIP and SLIDE. RV
 | 252-session breakout | Close > prior 252-session high AND RVOL 20 ≥ 2 | CROSS |
 | SMA 50 crosses SMA 200 | SMA 50 crosses above SMA 200 | CROSS |
 
-The breakout rule compares the latest close with the maximum high over the preceding 252 sessions. Excluding today's high makes the comparison meaningful. This requires 253 sessions, and the 252-session period is an approximation to one trading year. Change % is in percentage points. %B is a ratio where 1 is the upper band. The engine uses full precision even when the display rounds values.
+The breakout rule compares the latest close with the maximum high over the preceding 252 sessions. Excluding today's high makes the comparison meaningful. This requires 253 sessions, and the 252-session period is an approximation to one trading year. Change % is in percentage points. %B is a ratio where 1 is the upper band. The engine uses unrounded readings and treats [floating-point noise as a tie](engineering.md#numerical-ties). A tie can start a crossover but cannot complete it.
 
 ## Scan real stocks
 

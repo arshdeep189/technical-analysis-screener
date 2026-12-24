@@ -11,6 +11,10 @@ jobs:
   offline:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        dependencies: [current, minimum]
     env:
       STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
     steps:
@@ -20,18 +24,42 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - name: Test the public demo with runtime dependencies only
+      - name: Pin direct runtime requirements to their declared floors
+        if: matrix.dependencies == 'minimum'
+        run: |
+          sed 's/>=/==/' requirements.txt > "$RUNNER_TEMP/minimum.txt"
+          echo "PIP_CONSTRAINT=$RUNNER_TEMP/minimum.txt" >> "$GITHUB_ENV"
+      - name: Test demo startup and CSV upload with runtime dependencies only
         run: |
           python -m pip install -r requirements.txt
           python tests/test_public_demo.py
       - name: Install the project and test tools
         run: |
-          python -m pip install -r requirements.txt -r requirements-dev.txt "coverage>=7.6,<8"
-          python -m pip install -e .
+          python -m pip install -r requirements-dev.txt "coverage>=7.6,<8"
           python -m pip check
       - name: Lint
         run: python -m ruff check .
       - name: Offline tests and coverage
         run: python scripts/check_quality.py
+      - name: Independent indicator checks
+        if: matrix.dependencies == 'current'
+        run: |
+          python -m pip install --only-binary=TA-Lib "TA-Lib>=0.6.5,<1"
+          python -m pip check
+          python scripts/validate_all.py
       - name: Check 50-stock reloads and report timings
+        if: matrix.dependencies == 'current'
         run: python scripts/benchmark_scan.py
+      - name: Check the packaged stylesheet
+        if: matrix.dependencies == 'current'
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel, = Path("dist").glob("quantlens-*.whl")
+          css = "quantlens/ui/workspace.css"
+          with ZipFile(wheel) as archive:
+              assert archive.read(css) == (Path("src") / css).read_bytes()
+          PY

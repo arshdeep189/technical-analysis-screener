@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quantlens"
-version = "0.1.0"
+version = "1.1.0"
 description = "Technical Analysis and Stock Screening Engine for Indian Equities"
 requires-python = ">=3.13"
 dynamic = ["dependencies"]
@@ -14,6 +14,9 @@ dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"quantlens.ui" = ["workspace.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

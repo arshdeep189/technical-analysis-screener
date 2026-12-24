@@ -1,21 +1,25 @@
-# QuantLens · Phase 7.1 · Reliable scans
+# QuantLens verification guide
 
 ## Verify locally
 
-From the repository root with the project virtual environment active, install the coverage tool once. The app has no new runtime dependency.
+Stop Streamlit and activate the Python 3.13 virtual environment in the repository root. The commands below install the app and development tools. TA-Lib is only needed for the reference checks.
 
 ```powershell
-python -m pip install "coverage>=7.6,<8"
+python -m pip install -r requirements-dev.txt "coverage>=7.6,<8"
+python -m pip install --only-binary=TA-Lib "TA-Lib>=0.6.5,<1"
+python -m pip check
 python -m ruff check .
 python scripts/check_quality.py
+python scripts/validate_all.py
 python scripts/benchmark_scan.py
+python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
 The quality script runs the entire pytest suite. It requires at least **90% statement coverage in each** of indicators, screening, analytics and data. It stores temporary coverage data outside the project. The UI and charts have tests but are outside this percentage. Statement coverage measures which lines ran. An incorrect formula could still execute every line.
 
-The optional `python scripts/validate_all.py` checks formulas using TA-Lib, independent calculations and truncated histories. See [Phase 3 validation](phase-3-validation.md) for warm-up rules and numerical tolerances. The combined check uses zero relative tolerance and an absolute tolerance of 1e-8, including a check for identical missing positions.
+The command `python scripts/validate_all.py` checks formulas using TA-Lib, independent calculations and truncated histories. See [Phase 3 validation](phase-3-validation.md) for warm-up rules and numerical tolerances. The combined check uses zero relative tolerance and an absolute tolerance of 1e-8, including a check for identical missing positions.
 
-The new GitHub Actions workflow runs lint, offline tests, coverage and the synthetic scan on pushes and pull requests. It can also be started manually from **Actions → QuantLens quality**. It uses Python 3.13, the project's existing requirements and the editable package. No broker credentials are needed. If a check fails, inspect the first failing step in Actions before moving on.
+The GitHub Actions workflow runs on pushes and pull requests. Both the minimum and current dependency jobs check public startup and an actual sample CSV upload with only runtime packages, then run lint, offline tests and coverage. The minimum job pins each direct runtime dependency at its declared floor, including Streamlit 1.64.0. The current job also runs the reference suite, checks the synthetic scan and compares the packaged workspace.css byte for byte with the source. It can also be started manually from **Actions → QuantLens quality**. It uses Python 3.13, the project's existing requirements and the editable package. No broker credentials are needed. If a check fails, inspect the first failing step in Actions before moving on.
 
 ## Read the benchmark
 
@@ -55,22 +59,8 @@ The sidebar flags latest comparable moves of at least 25% in either direction. T
 
 These intervals are local choices. Separate server processes have separate clocks. The app leaves retrying a paused batch to the user.
 
-## Check the app and commit
+## Check both entry points
+
+Run `python -m streamlit run src/public_demo.py`. Switch to **Upload CSV**, select `examples/two-stocks.csv` and confirm RISE and FLAT appear. Stop Streamlit before starting the private app.
 
 Run `python -m streamlit run app.py`. Open **Screener → NSE stocks → Nifty 50**. Load a completed date twice without changing the selection. When all 50 histories were available, the second load should show 50 SQLite hits and 50 reused calculations. Check that switching to **Market** preserves the date. Export the breadth CSV and compare the advances, declines and unchanged counts against eligible moves. The automated benchmark covers the reload path without a token.
-
-Review the update before pushing. Stage only the files below.
-
-```powershell
-git status --short
-git add .github/workflows/quantlens-quality.yml scripts/benchmark_scan.py scripts/check_quality.py
-git add docs/quality.md docs/market.md docs/nifty50.md docs/screener.md
-git add src/quantlens/analytics/market.py src/quantlens/data/cache.py src/quantlens/data/upstox.py
-git add src/quantlens/screening/rules.py src/quantlens/screening/universe.py
-git add src/quantlens/ui/market.py src/quantlens/ui/screener.py
-git add tests/conftest.py tests/test_scan_quality.py
-git diff --cached --stat
-git diff --cached --check
-git commit -m "perf: reuse validated scans and add offline quality checks"
-git push
-```

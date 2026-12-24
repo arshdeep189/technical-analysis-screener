@@ -2,7 +2,7 @@
 
 **Screen stocks, inspect the rules behind each match, and see how broadly the market moved.**
 
-[Open the interactive demo](https://quantlens189.streamlit.app/) · [Try a sample CSV](examples/two-stocks.csv) · [Engineering notes](docs/engineering.md) · [CI runs](https://github.com/arshdeep189/technical-analysis-screener/actions/workflows/quantlens-quality.yml)
+[v1.1.0 release notes](CHANGELOG.md) · [Open the interactive demo](https://quantlens189.streamlit.app/) · [Try a sample CSV](examples/two-stocks.csv) · [Engineering notes](docs/engineering.md) · [CI runs](https://github.com/arshdeep189/technical-analysis-screener/actions/workflows/quantlens-quality.yml)
 
 QuantLens is a Python and Streamlit app for daily technical analysis. The public app runs on synthetic prices or your own CSV. A separate local app supports personal NSE research with Upstox.
 
@@ -64,7 +64,7 @@ date,open,high,low,close,volume,symbol
 
 ## Run locally
 
-Use Python 3.13. From PowerShell on Windows, start with a fresh checkout.
+Use Python 3.13 and Streamlit 1.64.0 or newer. From PowerShell on Windows, start with a fresh checkout.
 
 ```powershell
 git clone https://github.com/arshdeep189/technical-analysis-screener.git
@@ -88,14 +88,17 @@ The personal app supports stock search, watchlists, Nifty 50 screening and SQLit
 From the active environment with the runtime dependencies installed, run the following commands.
 
 ```powershell
-python -m pip install -e . -r requirements-dev.txt "coverage>=7.6,<8"
+python -m pip install -r requirements-dev.txt "coverage>=7.6,<8"
+python -m pip install --only-binary=TA-Lib "TA-Lib>=0.6.5,<1"
+python -m pip check
 python -m ruff check .
 python scripts/check_quality.py
+python scripts/validate_all.py
 python scripts/benchmark_scan.py
 ```
 
-The [GitHub Actions workflow](.github/workflows/quantlens-quality.yml) checks startup before the editable install, runs offline tests, enforces at least 90% statement coverage in each of four core packages and checks that faster reloads preserve the results.
+The [GitHub Actions workflow](.github/workflows/quantlens-quality.yml) tests the minimum and current runtime dependencies. Both jobs exercise CSV upload before installing the project, run the offline tests and require at least 90% statement coverage per core package. The current job also checks indicator values against independent references, verifies reload consistency and inspects the wheel for the stylesheet. See the [verification guide](docs/quality.md).
 
-In a local benchmark on 50 synthetic stocks, reusing indicator snapshots reduced median reload time from **2.471 s to 0.819 s**. [Read the benchmark design and limitations](docs/engineering.md#reload-benchmark).
+In a local benchmark on 50 synthetic stocks, reusing indicator snapshots reduced median reload time from **2.849 s to 0.830 s**. [Read the benchmark design and limitations](docs/engineering.md#reload-benchmark).
 
 QuantLens evaluates historical daily data. A matching rule describes an observed condition. It does not estimate future returns or place orders.

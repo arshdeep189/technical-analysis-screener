@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from math import isfinite
 from numbers import Real
 from operator import ge, gt, le, lt
@@ -11,6 +12,7 @@ import pandas as pd
 from quantlens.analytics.analyzer import price_history
 from quantlens.indicators.engine import IndicatorSettings
 from quantlens.indicators.trend import sma
+from quantlens.screening.comparison import change_pct, compare
 
 # Each group contains comparable fields for the two sides of a rule.
 GROUPS = (
@@ -121,7 +123,10 @@ def snapshot(prices: pd.DataFrame) -> pd.DataFrame:
     table = price_history(prices, IndicatorSettings())
     table["sma50"] = sma(table["close"], 50)
     table["sma200"] = sma(table["close"], 200)
-    table["change_pct"] = 100 * (table["close"] / table["close"].shift(1) - 1)
+    # Only the last two changes are retained. Keep all bars for the prior 252 range.
+    recent = table["close"].tail(3)
+    changes = [change_pct(now, prev) for prev, now in pairwise(recent)]
+    table["change_pct"] = pd.Series(changes, index=recent.index[1:], dtype=float)
     # A close can exceed an earlier high, but cannot exceed its own candle's high.
     table["high252"] = table["high"].shift(1).rolling(252).max()
     table["low252"] = table["low"].shift(1).rolling(252).min()
@@ -138,19 +143,23 @@ def _pair(frame, rule, position):
     return float(lhs), float(rhs)
 
 
+def _order(rule: Rule, pair: tuple[float, float]) -> int:
+    return compare(*pair, exact=rule.left in ("volume", "obv"))
+
+
 def evaluate(frame: pd.DataFrame, rule: Rule) -> bool | None:
     """A level needs one valid pair. A crossover needs two consecutive valid pairs."""
     now = _pair(frame, rule, -1)
     if now is None:
         return None
+    current = _order(rule, now)
     if rule.op in COMPARISONS:
-        return COMPARISONS[rule.op](*now)
+        return COMPARISONS[rule.op](current, 0)
     previous = _pair(frame, rule, -2)
     if previous is None:
         return None
-    if rule.op == ABOVE:
-        return previous[0] <= previous[1] and now[0] > now[1]
-    return previous[0] >= previous[1] and now[0] < now[1]
+    prior = _order(rule, previous)
+    return prior <= 0 < current if rule.op == ABOVE else prior >= 0 > current
 
 
 def combine(values: Sequence[bool | None], mode: str) -> str:
@@ -169,11 +178,11 @@ def combine(values: Sequence[bool | None], mode: str) -> str:
 def breakdown(frame: pd.DataFrame, rules: Sequence[Rule]) -> pd.DataFrame:
     """Report the actual two pairs that entered each test."""
 
-    def describe(pair):
+    def describe(rule, pair):
         if pair is None:
             return "—"
         left, right = pair
-        sign = ">" if left > right else "<" if left < right else "="
+        sign = {-1: "<", 0: "=", 1: ">"}[_order(rule, pair)]
         if sign != "=" and round(left, 4) == round(right, 4):
             return f"{left} {sign} {right}"
         return f"{left:,.4f} {sign} {right:,.4f}"
@@ -183,8 +192,8 @@ def breakdown(frame: pd.DataFrame, rules: Sequence[Rule]) -> pd.DataFrame:
         [
             {
                 "Condition": rule.label,
-                "Previous": describe(_pair(frame, rule, -2)),
-                "Current": describe(_pair(frame, rule, -1)),
+                "Previous": describe(rule, _pair(frame, rule, -2)),
+                "Current": describe(rule, _pair(frame, rule, -1)),
                 "Result": labels[evaluate(frame, rule)],
             }
             for rule in rules
@@ -209,7 +218,8 @@ def large_moves(snapshots: Mapping[str, pd.DataFrame]) -> list[str]:
         if len(frame) >= 2
         and frame.index[-1] == latest
         and frame.index[-2] == previous
-        and abs(frame["change_pct"].iat[-1]) >= 25
+        and isfinite(frame["change_pct"].iat[-1])
+        and compare(abs(frame["change_pct"].iat[-1]), 25) >= 0
     )
 
 

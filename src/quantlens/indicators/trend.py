@@ -29,7 +29,9 @@ def ema(close: pd.Series, period: int = 20) -> pd.Series:
 
     if len(values) >= n:
         alpha = 2.0 / (n + 1)
-        result[n - 1] = sum(values[:n]) / n
+        # A flat window must seed both EMA periods identically, even at large prices.
+        seed = values[:n]
+        result[n - 1] = seed[0] if np.all(seed == seed[0]) else sum(seed) / n
         for i in range(n, len(values)):
             previous = result[i - 1]
             result[i] = previous + alpha * (values[i] - previous)
